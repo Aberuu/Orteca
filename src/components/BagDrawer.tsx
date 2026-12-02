@@ -20,6 +20,43 @@ interface BagDrawerProps {
   onClearBag: () => void;
 }
 
+const ORDER_RECIPIENT_EMAIL =
+  import.meta.env.VITE_ORDER_EMAIL || 'abelagaphe@gmail.com';
+const FORMSUBMIT_ENDPOINT = `https://formsubmit.co/ajax/${encodeURIComponent(
+  ORDER_RECIPIENT_EMAIL
+)}`;
+
+interface SubmittedOrder {
+  reference: string;
+  collectorName: string;
+  collectorEmail: string;
+}
+
+function buildOrderSummary(
+  items: BagItem[],
+  subtotal: number,
+  collectorName: string,
+  collectorEmail: string,
+  shippingCity: string,
+  reference: string
+): string {
+  const lines = items.map(
+    (item, idx) =>
+      `${idx + 1}. ${item.work.printTitle} (${item.orderType}, ${item.size.dimensionsCm}) x${item.quantity} - GBP ${item.size.priceGbp * item.quantity}`
+  );
+  return [
+    `Order Reference: ${reference}`,
+    `Collector: ${collectorName}`,
+    `Email: ${collectorEmail}`,
+    `Delivery City: ${shippingCity || 'Not provided'}`,
+    '',
+    'Items:',
+    ...lines,
+    '',
+    `Subtotal: GBP ${subtotal}`,
+  ].join('\n');
+}
+
 export function BagDrawer({
   isOpen,
   items,
@@ -31,7 +68,12 @@ export function BagDrawer({
   const [collectorName, setCollectorName] = useState('');
   const [collectorEmail, setCollectorEmail] = useState('');
   const [shippingCity, setShippingCity] = useState('');
-  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [lastOrderSummary, setLastOrderSummary] = useState('');
+  const [submittedOrder, setSubmittedOrder] = useState<SubmittedOrder | null>(
+    null
+  );
 
   if (!isOpen) return null;
 
@@ -40,13 +82,106 @@ export function BagDrawer({
     0
   );
 
-  const handleCheckout = (e: React.FormEvent) => {
+  const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!collectorName.trim() || !collectorEmail.trim()) return;
+    const trimmedName = collectorName.trim();
+    const trimmedEmail = collectorEmail.trim();
+    const trimmedCity = shippingCity.trim();
+    if (!trimmedName || !trimmedEmail || isSubmitting) return;
+
     const reference = `FG-2021-${Math.floor(1000 + Math.random() * 9000)}`;
-    setSubmittedRef(reference);
-    onClearBag();
+    const summaryText = buildOrderSummary(
+      items,
+      subtotal,
+      trimmedName,
+      trimmedEmail,
+      trimmedCity,
+      reference
+    );
+    setLastOrderSummary(summaryText);
+    setSubmitError(null);
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch(FORMSUBMIT_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          _replyto: trimmedEmail,
+          _subject: `[Edition Order ${reference}] ${trimmedName} - £${subtotal}`,
+          _template: 'table',
+          _captcha: 'false',
+          Reference: reference,
+          Collector_Name: trimmedName,
+          Collector_Email: trimmedEmail,
+          Delivery_City: trimmedCity || '-',
+          Order_Items: items
+            .map(
+              (item, idx) =>
+                `${idx + 1}. ${item.work.printTitle} (${item.orderType} | ${item.size.dimensionsCm}) x${item.quantity} (£${item.size.priceGbp * item.quantity})`
+            )
+            .join('\n'),
+          Subtotal: `£${subtotal}`,
+        }),
+      });
+
+      const payload = (await response.json().catch(() => null)) as {
+        success?: string | boolean;
+        message?: string;
+      } | null;
+
+      const isSuccess =
+        response.ok &&
+        payload?.success !== false &&
+        payload?.success !== 'false';
+
+      if (!isSuccess) {
+        const serverMsg = payload?.message?.trim();
+        if (serverMsg && /activat/i.test(serverMsg)) {
+          throw new Error(
+            `Aktivasi satu kali diperlukan: buka inbox ${ORDER_RECIPIENT_EMAIL} (cek Spam/Promotions), klik link "Activate Form" dari FormSubmit, lalu kirim ulang pesanan.`
+          );
+        }
+        throw new Error(
+          serverMsg || `Order email endpoint returned status ${response.status}.`
+        );
+      }
+
+      setSubmittedOrder({
+        reference,
+        collectorName: trimmedName,
+        collectorEmail: trimmedEmail,
+      });
+      onClearBag();
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to send order email. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  const mailtoFallbackHref = `mailto:${ORDER_RECIPIENT_EMAIL}?subject=${encodeURIComponent(
+    `[Edition Order] ${collectorName.trim() || 'Collector'} - GBP ${subtotal}`
+  )}&body=${encodeURIComponent(
+    lastOrderSummary ||
+      buildOrderSummary(
+        items,
+        subtotal,
+        collectorName.trim(),
+        collectorEmail.trim(),
+        shippingCity.trim(),
+        'DRAFT'
+      )
+  )}`;
 
   return (
     <div
@@ -69,7 +204,8 @@ export function BagDrawer({
           <button
             type="button"
             onClick={() => {
-              setSubmittedRef(null);
+              setSubmittedOrder(null);
+              setSubmitError(null);
               onClose();
             }}
             aria-label="Close bag"
@@ -81,23 +217,24 @@ export function BagDrawer({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-6">
-          {submittedRef ? (
+          {submittedOrder ? (
             <div className="border border-[#242424] bg-[#101010] p-6 flex flex-col gap-4">
               <span className="font-mono text-[11px] uppercase text-[#C35624]">
-                EDITION RESERVATION CONFIRMED
+                EDITION RESERVATION SENT
               </span>
               <h3 className="text-[20px] font-light uppercase text-[#F5F5F5]">
-                REFERENCE {submittedRef}
+                REFERENCE {submittedOrder.reference}
               </h3>
               <p className="text-[13px] leading-[19px] text-[#A3A3A3]">
-                Thank you, {collectorName}. A signed certificate of authenticity
-                and dispatch timeline from the London darkroom have been queued
-                for {collectorEmail}.
+                Thank you, {submittedOrder.collectorName}. Your order details
+                have been dispatched to {ORDER_RECIPIENT_EMAIL} with reply
+                contact {submittedOrder.collectorEmail}.
               </p>
               <button
                 type="button"
                 onClick={() => {
-                  setSubmittedRef(null);
+                  setSubmittedOrder(null);
+                  setSubmitError(null);
                   setCollectorName('');
                   setCollectorEmail('');
                   setShippingCity('');
@@ -195,7 +332,7 @@ export function BagDrawer({
         </div>
 
         {/* Checkout Footer */}
-        {items.length > 0 && !submittedRef && (
+        {items.length > 0 && !submittedOrder && (
           <form
             onSubmit={handleCheckout}
             className="border-t border-[#242424] px-6 py-5 bg-[#101010] flex flex-col gap-3"
@@ -209,40 +346,61 @@ export function BagDrawer({
               </span>
             </div>
 
+            {submitError && (
+              <div
+                role="alert"
+                className="border border-[#C35624] bg-[#090909] p-3 text-[12px] leading-[18px] text-[#F5F5F5] flex flex-col gap-2"
+              >
+                <span>{submitError}</span>
+                <a
+                  href={mailtoFallbackHref}
+                  className="font-mono text-[11px] uppercase underline text-[#F5F5F5] hover:text-[#C35624] w-fit"
+                >
+                  OR SEND VIA EMAIL APP
+                </a>
+              </div>
+            )}
+
             <input
               type="text"
               required
+              disabled={isSubmitting}
               value={collectorName}
               onChange={(e) => setCollectorName(e.target.value)}
               placeholder="FULL NAME"
               aria-label="Collector full name"
-              className="w-full bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[12px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
+              className="w-full bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[12px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none disabled:opacity-60"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="email"
                 required
+                disabled={isSubmitting}
                 value={collectorEmail}
                 onChange={(e) => setCollectorEmail(e.target.value)}
                 placeholder="EMAIL ADDRESS"
                 aria-label="Collector email address"
-                className="w-full bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[12px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
+                className="w-full bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[12px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none disabled:opacity-60"
               />
               <input
                 type="text"
+                disabled={isSubmitting}
                 value={shippingCity}
                 onChange={(e) => setShippingCity(e.target.value)}
                 placeholder="DELIVERY CITY"
                 aria-label="Delivery city"
-                className="w-full bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[12px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
+                className="w-full bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[12px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none disabled:opacity-60"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full bg-[#F5F5F5] text-[#090909] py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#A3A3A3] transition-colors duration-150 cursor-pointer"
+              disabled={isSubmitting}
+              className="w-full min-h-[44px] bg-[#F5F5F5] text-[#090909] py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#A3A3A3] transition-colors duration-150 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              COMPLETE EDITION ORDER · £{subtotal}
+              {isSubmitting
+                ? 'SENDING ORDER...'
+                : `COMPLETE EDITION ORDER · £${subtotal}`}
             </button>
           </form>
         )}

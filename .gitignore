@@ -3,6 +3,8 @@ build/
 dist/
 coverage/
 .venv/
+.aas/
+.agents/
 .DS_Store
 *.log
 .env*

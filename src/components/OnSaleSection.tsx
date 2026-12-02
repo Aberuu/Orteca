@@ -28,15 +28,27 @@ export function OnSaleSection({
       className="relative min-h-screen bg-[#090909] text-[#F5F5F5] overflow-hidden border-t border-[#242424]"
     >
       <div className="absolute inset-0 bg-[#050505]">
-        <EditorialImage
-          src={selectedWork.image}
-          alt={selectedWork.alt}
-          fallbackTitle={selectedWork.printTitle}
-          className="w-full h-full object-cover"
-        />
+        {SERIES_WORKS.map((work) => {
+          const isActive = work.id === selectedWork.id;
+          return (
+            <div
+              key={work.id}
+              data-active={isActive}
+              aria-hidden={!isActive}
+              className="edition-crossfade-layer absolute inset-0"
+            >
+              <EditorialImage
+                src={work.image}
+                alt={isActive ? work.alt : ''}
+                fallbackTitle={work.printTitle}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          );
+        })}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(to_top,rgba(5,5,5,0.96)_0%,rgba(5,5,5,0.84)_24%,rgba(5,5,5,0.22)_52%,rgba(5,5,5,0.72)_100%)]"
+          className="absolute inset-0 z-[1] bg-[linear-gradient(to_top,rgba(5,5,5,0.96)_0%,rgba(5,5,5,0.84)_24%,rgba(5,5,5,0.22)_52%,rgba(5,5,5,0.72)_100%)]"
         />
       </div>
 
@@ -81,7 +93,7 @@ export function OnSaleSection({
           aria-label="Product purchase"
           className="w-full flex flex-col lg:flex-row lg:items-end justify-between gap-6 pt-12"
         >
-          <div className="flex flex-col gap-1.5 max-w-xl">
+          <div key={selectedWork.id} className="edition-text-fade flex flex-col gap-1.5 max-w-xl">
             <span className="text-[11px] leading-[14px] tracking-[0.6px] uppercase text-[#F5F5F5]">
               LIMITED ARCHIVAL PRINT &middot; {selectedWork.year}
             </span>
