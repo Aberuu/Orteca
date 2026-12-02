@@ -1,0 +1,163 @@
+import { useEffect } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { PhotoWork, PrintSizeOption } from '../data/portfolio';
+import { EditorialImage } from './EditorialImage';
+
+interface LightboxModalProps {
+  work: PhotoWork | null;
+  allWorks: PhotoWork[];
+  onClose: () => void;
+  onNavigate: (work: PhotoWork) => void;
+  onSelectForEdition: (work: PhotoWork) => void;
+  onAddToBag: (
+    work: PhotoWork,
+    size: PrintSizeOption,
+    orderType: 'PURCHASE' | 'PRE-ORDER'
+  ) => void;
+}
+
+export function LightboxModal({
+  work,
+  allWorks,
+  onClose,
+  onNavigate,
+  onSelectForEdition,
+  onAddToBag,
+}: LightboxModalProps) {
+  useEffect(() => {
+    if (!work) return;
+
+    const currentIndex = allWorks.findIndex((item) => item.id === work.id);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      } else if (e.key === 'ArrowRight' && allWorks.length > 1) {
+        const nextIndex = (currentIndex + 1) % allWorks.length;
+        onNavigate(allWorks[nextIndex]);
+      } else if (e.key === 'ArrowLeft' && allWorks.length > 1) {
+        const prevIndex =
+          (currentIndex - 1 + allWorks.length) % allWorks.length;
+        onNavigate(allWorks[prevIndex]);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [work, allWorks, onClose, onNavigate]);
+
+  if (!work) return null;
+
+  const currentIndex = allWorks.findIndex((item) => item.id === work.id);
+  const prevWork =
+    allWorks[(currentIndex - 1 + allWorks.length) % allWorks.length];
+  const nextWork = allWorks[(currentIndex + 1) % allWorks.length];
+  const defaultSize = work.sizes[0];
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${work.printTitle} full view`}
+      className="fixed inset-0 z-50 bg-[#090909]/95 flex flex-col justify-between p-4 sm:p-8"
+    >
+      {/* Top Bar */}
+      <div className="flex items-center justify-between gap-4 border-b border-[#242424] pb-4">
+        <div className="flex items-center gap-4">
+          <span className="font-mono text-[11px] uppercase tabular-nums text-[#C35624]">
+            {work.seriesLabel}
+          </span>
+          <span className="text-[12px] uppercase tracking-[0.8px] text-[#F5F5F5]">
+            {work.seriesTitle}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate(prevWork)}
+            aria-label="Previous photograph"
+            className="p-2 border border-[#242424] text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate(nextWork)}
+            aria-label="Next photograph"
+            className="p-2 border border-[#242424] text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150 cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close lightbox"
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#3A3A3A] text-[#F5F5F5] hover:border-[#F5F5F5] font-mono text-[11px] uppercase transition-colors duration-150 cursor-pointer"
+          >
+            <span>ESC</span>
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 py-6 overflow-y-auto items-center max-w-screen-xl mx-auto w-full">
+        <div className="lg:col-span-7 flex items-center justify-center bg-[#050505] border border-[#242424] h-[52vh] lg:h-[72vh] overflow-hidden">
+          <EditorialImage
+            src={work.image}
+            alt={work.alt}
+            fallbackTitle={work.printTitle}
+            className="w-full h-full object-contain"
+          />
+        </div>
+
+        <div className="lg:col-span-5 flex flex-col justify-between gap-6">
+          <div className="flex flex-col gap-3">
+            <span className="font-mono text-[11px] uppercase tabular-nums text-[#A3A3A3]">
+              {work.editionNumber} · {work.location} · {work.year}
+            </span>
+            <h3 className="headline-lg-type text-[#F5F5F5]">
+              {work.printTitle}
+            </h3>
+            <p className="text-[13px] leading-[20px] text-[#A3A3A3]">
+              {work.curatorialNote}
+            </p>
+          </div>
+
+          <div className="border-t border-b border-[#242424] py-4 flex flex-col gap-2">
+            <span className="text-[10px] tracking-[0.6px] uppercase text-[#A3A3A3]">
+              TECHNICAL NOTES
+            </span>
+            <span className="font-mono text-[11px] leading-[18px] text-[#F5F5F5]">
+              {work.cameraSpecs}
+            </span>
+            <span className="text-[12px] leading-[18px] text-[#A3A3A3]">
+              {work.paperStock}
+            </span>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              type="button"
+              onClick={() => onAddToBag(work, defaultSize, 'PURCHASE')}
+              className="flex-1 bg-[#F5F5F5] text-[#090909] px-5 py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#A3A3A3] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+            >
+              ADD {defaultSize.label} PRINT · £{defaultSize.priceGbp}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onSelectForEdition(work);
+                onClose();
+              }}
+              className="flex-1 border border-[#F5F5F5] bg-[#090909] text-[#F5F5F5] px-5 py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+            >
+              VIEW IN PRINT EDITION
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

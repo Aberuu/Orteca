@@ -1,0 +1,6 @@
+{
+  "name": "Francesco Gioia — Personal Website",
+  "description": "Street photographer based in London. Editorial portfolio, photography series, and limited archival pigment prints.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
