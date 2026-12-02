@@ -85,7 +85,7 @@ export function HeroSection({
                 src={HERO_PROFILE_IMAGE.image}
                 alt={HERO_PROFILE_IMAGE.alt}
                 fallbackTitle={HERO_PROFILE_IMAGE.printTitle}
-                className="w-20 h-24 object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                className="hero-card-img w-20 h-24 object-cover"
               />
             </button>
             <button
@@ -98,7 +98,7 @@ export function HeroSection({
                 src={HERO_CROSSWALK_WORK.image}
                 alt={HERO_CROSSWALK_WORK.alt}
                 fallbackTitle={HERO_CROSSWALK_WORK.printTitle}
-                className="w-36 h-44 object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                className="hero-card-img w-36 h-44 object-cover"
               />
             </button>
           </div>
@@ -139,7 +139,7 @@ export function HeroSection({
                   src={HERO_SCARF_WORK.image}
                   alt={HERO_SCARF_WORK.alt}
                   fallbackTitle={HERO_SCARF_WORK.printTitle}
-                  className="w-full max-w-xs h-80 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                  className="hero-card-img w-full max-w-xs h-80 object-cover"
                 />
               </button>
             </div>
