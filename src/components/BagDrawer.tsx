@@ -14,17 +14,15 @@ export interface BagItem {
 interface BagDrawerProps {
   isOpen: boolean;
   items: BagItem[];
+  orderEmail?: string;
   onClose: () => void;
   onUpdateQuantity: (key: string, delta: number) => void;
   onRemoveItem: (key: string) => void;
   onClearBag: () => void;
 }
 
-const ORDER_RECIPIENT_EMAIL =
+const DEFAULT_ORDER_RECIPIENT_EMAIL =
   import.meta.env.VITE_ORDER_EMAIL || 'abelagaphe@gmail.com';
-const FORMSUBMIT_ENDPOINT = `https://formsubmit.co/ajax/${encodeURIComponent(
-  ORDER_RECIPIENT_EMAIL
-)}`;
 
 interface SubmittedOrder {
   reference: string;
@@ -60,11 +58,17 @@ function buildOrderSummary(
 export function BagDrawer({
   isOpen,
   items,
+  orderEmail,
   onClose,
   onUpdateQuantity,
   onRemoveItem,
   onClearBag,
 }: BagDrawerProps) {
+  const recipientEmail =
+    orderEmail?.trim() || DEFAULT_ORDER_RECIPIENT_EMAIL;
+  const formsubmitEndpoint = `https://formsubmit.co/ajax/${encodeURIComponent(
+    recipientEmail
+  )}`;
   const [collectorName, setCollectorName] = useState('');
   const [collectorEmail, setCollectorEmail] = useState('');
   const [shippingCity, setShippingCity] = useState('');
@@ -103,7 +107,7 @@ export function BagDrawer({
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(FORMSUBMIT_ENDPOINT, {
+      const response = await fetch(formsubmitEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -144,7 +148,7 @@ export function BagDrawer({
         const serverMsg = payload?.message?.trim();
         if (serverMsg && /activat/i.test(serverMsg)) {
           throw new Error(
-            `Aktivasi satu kali diperlukan: buka inbox ${ORDER_RECIPIENT_EMAIL} (cek Spam/Promotions), klik link "Activate Form" dari FormSubmit, lalu kirim ulang pesanan.`
+            `Aktivasi satu kali diperlukan: buka inbox ${recipientEmail} (cek Spam/Promotions), klik link "Activate Form" dari FormSubmit, lalu kirim ulang pesanan.`
           );
         }
         throw new Error(
@@ -169,7 +173,7 @@ export function BagDrawer({
     }
   };
 
-  const mailtoFallbackHref = `mailto:${ORDER_RECIPIENT_EMAIL}?subject=${encodeURIComponent(
+  const mailtoFallbackHref = `mailto:${recipientEmail}?subject=${encodeURIComponent(
     `[Edition Order] ${collectorName.trim() || 'Collector'} - GBP ${subtotal}`
   )}&body=${encodeURIComponent(
     lastOrderSummary ||
@@ -219,7 +223,7 @@ export function BagDrawer({
         <div className="flex-1 overflow-y-auto px-6 py-6">
           {submittedOrder ? (
             <div className="border border-[#242424] bg-[#101010] p-6 flex flex-col gap-4">
-              <span className="font-mono text-[11px] uppercase text-[#C35624]">
+              <span className="font-mono text-[11px] uppercase text-[#5C85C7]">
                 EDITION RESERVATION SENT
               </span>
               <h3 className="text-[20px] font-light uppercase text-[#F5F5F5]">
@@ -227,8 +231,8 @@ export function BagDrawer({
               </h3>
               <p className="text-[13px] leading-[19px] text-[#A3A3A3]">
                 Thank you, {submittedOrder.collectorName}. Your order details
-                have been dispatched to {ORDER_RECIPIENT_EMAIL} with reply
-                contact {submittedOrder.collectorEmail}.
+                have been dispatched to {recipientEmail} with reply contact{' '}
+                {submittedOrder.collectorEmail}.
               </p>
               <button
                 type="button"
@@ -278,7 +282,7 @@ export function BagDrawer({
                   <div className="flex-1 flex flex-col justify-between min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="font-mono text-[10px] uppercase text-[#C35624] block">
+                        <span className="font-mono text-[10px] uppercase text-[#5C85C7] block">
                           {item.orderType} · {item.size.dimensionsCm}
                         </span>
                         <h4 className="text-[13px] uppercase text-[#F5F5F5] truncate">
@@ -349,12 +353,12 @@ export function BagDrawer({
             {submitError && (
               <div
                 role="alert"
-                className="border border-[#C35624] bg-[#090909] p-3 text-[12px] leading-[18px] text-[#F5F5F5] flex flex-col gap-2"
+                className="border border-[#234B8A] bg-[#090909] p-3 text-[12px] leading-[18px] text-[#F5F5F5] flex flex-col gap-2"
               >
                 <span>{submitError}</span>
                 <a
                   href={mailtoFallbackHref}
-                  className="font-mono text-[11px] uppercase underline text-[#F5F5F5] hover:text-[#C35624] w-fit"
+                  className="font-mono text-[11px] uppercase underline text-[#F5F5F5] hover:text-[#5C85C7] w-fit"
                 >
                   OR SEND VIA EMAIL APP
                 </a>

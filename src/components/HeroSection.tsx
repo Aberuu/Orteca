@@ -2,21 +2,54 @@ import {
   HERO_CROSSWALK_WORK,
   HERO_PROFILE_IMAGE,
   HERO_SCARF_WORK,
+  HeroMediaConfig,
   PhotoWork,
 } from '../data/portfolio';
 import { EditorialImage } from './EditorialImage';
 
 interface HeroSectionProps {
   bagCount: number;
+  heroMedia: HeroMediaConfig;
+  products: PhotoWork[];
   onOpenBag: () => void;
   onInspectWork: (work: PhotoWork) => void;
 }
 
 export function HeroSection({
   bagCount,
+  heroMedia,
+  products,
   onOpenBag,
   onInspectWork,
 }: HeroSectionProps) {
+  const profileWork: PhotoWork = {
+    ...HERO_PROFILE_IMAGE,
+    image: heroMedia.profileImage,
+    printTitle: heroMedia.profileTitle,
+    alt: heroMedia.profileAlt,
+  };
+
+  const baseRightWork =
+    products.find((p) => p.id === HERO_CROSSWALK_WORK.id) ??
+    products[products.length - 1] ??
+    HERO_CROSSWALK_WORK;
+  const rightCardWork: PhotoWork = {
+    ...baseRightWork,
+    image: heroMedia.rightCardImage,
+    printTitle: heroMedia.rightCardTitle || baseRightWork.printTitle,
+    alt: heroMedia.rightCardAlt || baseRightWork.alt,
+  };
+
+  const baseLeftWork =
+    products.find((p) => p.id === HERO_SCARF_WORK.id) ??
+    products[0] ??
+    HERO_SCARF_WORK;
+  const leftPortraitWork: PhotoWork = {
+    ...baseLeftWork,
+    image: heroMedia.leftPortraitImage,
+    printTitle: heroMedia.leftPortraitTitle || baseLeftWork.printTitle,
+    alt: heroMedia.leftPortraitAlt || baseLeftWork.alt,
+  };
   return (
     <section
       id="top"
@@ -77,27 +110,27 @@ export function HeroSection({
           <div className="relative flex items-end">
             <button
               type="button"
-              onClick={() => onInspectWork(HERO_PROFILE_IMAGE)}
-              aria-label={`Inspect ${HERO_PROFILE_IMAGE.printTitle}`}
+              onClick={() => onInspectWork(profileWork)}
+              aria-label={`Inspect ${profileWork.printTitle}`}
               className="relative z-20 -mr-4 -mb-6 block cursor-pointer group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
             >
               <EditorialImage
-                src={HERO_PROFILE_IMAGE.image}
-                alt={HERO_PROFILE_IMAGE.alt}
-                fallbackTitle={HERO_PROFILE_IMAGE.printTitle}
+                src={profileWork.image}
+                alt={profileWork.alt}
+                fallbackTitle={profileWork.printTitle}
                 className="hero-card-img w-20 h-24 object-cover"
               />
             </button>
             <button
               type="button"
-              onClick={() => onInspectWork(HERO_CROSSWALK_WORK)}
-              aria-label={`Inspect ${HERO_CROSSWALK_WORK.printTitle}`}
+              onClick={() => onInspectWork(rightCardWork)}
+              aria-label={`Inspect ${rightCardWork.printTitle}`}
               className="relative z-10 block cursor-pointer group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
             >
               <EditorialImage
-                src={HERO_CROSSWALK_WORK.image}
-                alt={HERO_CROSSWALK_WORK.alt}
-                fallbackTitle={HERO_CROSSWALK_WORK.printTitle}
+                src={rightCardWork.image}
+                alt={rightCardWork.alt}
+                fallbackTitle={rightCardWork.printTitle}
                 className="hero-card-img w-36 h-44 object-cover"
               />
             </button>
@@ -131,14 +164,14 @@ export function HeroSection({
             <div className="col-span-12 lg:col-span-4 relative z-10 lg:-mt-8">
               <button
                 type="button"
-                onClick={() => onInspectWork(HERO_SCARF_WORK)}
-                aria-label={`Inspect ${HERO_SCARF_WORK.printTitle}`}
+                onClick={() => onInspectWork(leftPortraitWork)}
+                aria-label={`Inspect ${leftPortraitWork.printTitle}`}
                 className="block w-full max-w-xs cursor-pointer group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
               >
                 <EditorialImage
-                  src={HERO_SCARF_WORK.image}
-                  alt={HERO_SCARF_WORK.alt}
-                  fallbackTitle={HERO_SCARF_WORK.printTitle}
+                  src={leftPortraitWork.image}
+                  alt={leftPortraitWork.alt}
+                  fallbackTitle={leftPortraitWork.printTitle}
                   className="hero-card-img w-full max-w-xs h-80 object-cover"
                 />
               </button>

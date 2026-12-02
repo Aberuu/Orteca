@@ -1,0 +1,1344 @@
+import { ChangeEvent, FormEvent, useEffect, useId, useState } from 'react';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  LogOut,
+  Plus,
+  RotateCcw,
+  Save,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import {
+  HeroMediaConfig,
+  PhotoWork,
+  PrintSizeOption,
+  ProductSaleStatus,
+  StoreData,
+} from '../data/portfolio';
+import {
+  checkAdminSession,
+  loginAdmin,
+  logoutAdmin,
+  resetStoreData,
+  saveStoreData,
+  uploadImageFile,
+} from '../lib/storeApi';
+import { EditorialImage } from './EditorialImage';
+
+interface AdminPanelProps {
+  storeData: StoreData;
+  onStoreUpdated: (next: StoreData) => void;
+  onExitAdmin: () => void;
+}
+
+type AdminTab = 'products' | 'hero' | 'popup';
+
+const STATUS_OPTIONS: { value: ProductSaleStatus; label: string }[] = [
+  { value: 'BOTH', label: 'Dijual & Pre-Order (BUY + PRE-ORDER)' },
+  { value: 'ON_SALE', label: 'Sedang Dijual (BUY PRINT saja)' },
+  { value: 'PRE_ORDER', label: 'Pre-Order Saja (PRE-ORDER saja)' },
+  { value: 'SOLD_OUT', label: 'Habis / Sold Out (Nonaktif)' },
+];
+
+const HERO_SLOT_DEFS: {
+  keyPrefix: 'profile' | 'rightCard' | 'leftPortrait';
+  heading: string;
+  helper: string;
+  imageField: keyof HeroMediaConfig;
+  titleField: keyof HeroMediaConfig;
+  altField: keyof HeroMediaConfig;
+}[] = [
+  {
+    keyPrefix: 'leftPortrait',
+    heading: 'Hero Kiri (Potret Besar)',
+    helper: 'Foto potret utama di sisi kiri bawah bagian Hero (Section 1).',
+    imageField: 'leftPortraitImage',
+    titleField: 'leftPortraitTitle',
+    altField: 'leftPortraitAlt',
+  },
+  {
+    keyPrefix: 'rightCard',
+    heading: 'Hero Kanan Atas (Kartu Utama)',
+    helper: 'Foto besar pada cluster kanan atas Hero.',
+    imageField: 'rightCardImage',
+    titleField: 'rightCardTitle',
+    altField: 'rightCardAlt',
+  },
+  {
+    keyPrefix: 'profile',
+    heading: 'Hero Kanan Atas (Kartu Kecil Depan)',
+    helper: 'Foto kecil yang bertumpuk di depan cluster kanan atas Hero.',
+    imageField: 'profileImage',
+    titleField: 'profileTitle',
+    altField: 'profileAlt',
+  },
+];
+
+interface ImageUploadFieldProps {
+  label: string;
+  helper?: string;
+  value: string;
+  fallbackTitle: string;
+  onChange: (nextUrl: string) => void;
+}
+
+function ImageUploadField({
+  label,
+  helper,
+  value,
+  fallbackTitle,
+  onChange,
+}: ImageUploadFieldProps) {
+  const inputId = useId();
+  const fileId = useId();
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadError(null);
+    setIsUploading(true);
+    try {
+      const uploadedUrl = await uploadImageFile(file);
+      onChange(uploadedUrl);
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'Gagal mengunggah gambar.'
+      );
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  return (
+    <div className="border border-[#242424] bg-[#090909] p-3.5 flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <label
+            htmlFor={inputId}
+            className="block font-mono text-[11px] uppercase tracking-[0.4px] text-[#F5F5F5]"
+          >
+            {label}
+          </label>
+          {helper && (
+            <p className="text-[12px] leading-[17px] text-[#A3A3A3] mt-0.5">
+              {helper}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-3 items-start">
+        <EditorialImage
+          src={value}
+          alt={fallbackTitle}
+          fallbackTitle={fallbackTitle}
+          className="w-24 h-28 object-cover shrink-0 border border-[#242424]"
+        />
+        <div className="flex-1 w-full flex flex-col gap-2.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor={fileId}
+              className={`min-h-[44px] inline-flex items-center gap-2 px-4 py-2 border border-[#F5F5F5] text-[11px] font-mono uppercase tracking-[0.4px] transition-colors duration-150 ${
+                isUploading
+                  ? 'opacity-60 cursor-wait bg-[#141414] text-[#A3A3A3]'
+                  : 'bg-[#F5F5F5] text-[#090909] hover:bg-[#D4D4D4] cursor-pointer'
+              }`}
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isUploading ? 'MENGUNGGAH...' : 'UPLOAD FOTO'}</span>
+            </label>
+            <input
+              id={fileId}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={isUploading}
+              onChange={handleFileChange}
+              className="sr-only"
+            />
+          </div>
+
+          <input
+            id={inputId}
+            type="text"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="/src/assets/images/... atau https://..."
+            className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 font-mono text-[11px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
+          />
+
+          {uploadError && (
+            <p role="alert" className="text-[12px] text-[#FFB4AB]">
+              {uploadError}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface TextFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+}
+
+function TextField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  multiline = false,
+}: TextFieldProps) {
+  const id = useId();
+  const baseClass =
+    'w-full bg-[#101010] border border-[#3A3A3A] px-3 py-2 text-[13px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none';
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label
+        htmlFor={id}
+        className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#B8B8B8]"
+      >
+        {label}
+      </label>
+      {multiline ? (
+        <textarea
+          id={id}
+          rows={3}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className={baseClass}
+        />
+      ) : (
+        <input
+          id={id}
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className={`${baseClass} min-h-[44px]`}
+        />
+      )}
+    </div>
+  );
+}
+
+function createNewProduct(existingCount: number): PhotoWork {
+  const nextNum = String(existingCount + 1).padStart(2, '0');
+  const uniqueSuffix = Date.now().toString(36).slice(-4);
+  return {
+    id: `edition-${nextNum}-${uniqueSuffix}`,
+    indexNumber: nextNum,
+    seriesLabel: `SERIES ${existingCount + 1}`,
+    seriesTitle: `NEW SERIES ${nextNum}`,
+    printTitle: `UNTITLED EDITION ${nextNum}`,
+    editionNumber: `EDITION 01 / 25`,
+    year: `©${new Date().getFullYear()}`,
+    location: 'London',
+    image: '/src/assets/images/photo_orange_hoodie_1796180045847.jpg',
+    alt: `Series ${existingCount + 1}: Archival street photograph`,
+    cameraSpecs: 'Leica M6 · 35mm Summicron · Kodak Portra 400',
+    paperStock:
+      'Signed & numbered Hahnemühle Photo Rag 308gsm archival pigment print.',
+    curatorialNote: 'Limited archival print ready for collection.',
+    status: 'ON_SALE',
+    sizes: [
+      { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
+      { label: '70×100', dimensionsCm: '70 × 100 cm', priceGbp: 380 },
+    ],
+  };
+}
+
+export function AdminPanel({
+  storeData,
+  onStoreUpdated,
+  onExitAdmin,
+}: AdminPanelProps) {
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  const [draft, setDraft] = useState<StoreData>(storeData);
+  const [activeTab, setActiveTab] = useState<AdminTab>('products');
+  const [selectedProductId, setSelectedProductId] = useState<string>(
+    storeData.products[0]?.id ?? ''
+  );
+  const [isDirty, setIsDirty] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    checkAdminSession()
+      .then((ok) => {
+        if (!cancelled) {
+          setAuthenticated(ok);
+          setAuthChecking(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAuthenticated(false);
+          setAuthChecking(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isDirty) {
+      setDraft(storeData);
+    }
+  }, [storeData, isDirty]);
+
+  const updateDraft = (updater: (prev: StoreData) => StoreData) => {
+    setDraft((prev) => updater(prev));
+    setIsDirty(true);
+    setFeedback(null);
+  };
+
+  const handleLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!passwordInput.trim() || isLoggingIn) return;
+    setLoginError(null);
+    setIsLoggingIn(true);
+    try {
+      await loginAdmin(passwordInput);
+      setAuthenticated(true);
+      setPasswordInput('');
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Login gagal.');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logoutAdmin();
+    setAuthenticated(false);
+    setFeedback(null);
+  };
+
+  const handleSave = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setFeedback(null);
+    try {
+      const saved = await saveStoreData(draft);
+      setDraft(saved);
+      setIsDirty(false);
+      onStoreUpdated(saved);
+      setFeedback({
+        type: 'success',
+        text: 'Perubahan tersimpan permanen dan langsung aktif di website.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Gagal menyimpan perubahan ke server.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleReset = async () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
+    setIsSaving(true);
+    setFeedback(null);
+    try {
+      const resetData = await resetStoreData();
+      setDraft(resetData);
+      setSelectedProductId(resetData.products[0]?.id ?? '');
+      setIsDirty(false);
+      setConfirmReset(false);
+      onStoreUpdated(resetData);
+      setFeedback({
+        type: 'success',
+        text: 'Katalog berhasil dikembalikan ke pengaturan default.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Gagal mereset katalog.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex items-center justify-center p-6">
+        <span className="font-mono text-[12px] uppercase tracking-[0.6px] text-[#A3A3A3]">
+          MEMERIKSA SESI ADMIN...
+        </span>
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex items-center justify-center p-4 sm:p-8">
+        <div className="w-full max-w-md border border-[#242424] bg-[#101010] p-6 sm:p-8 flex flex-col gap-6">
+          <div className="flex items-center justify-between gap-4 border-b border-[#242424] pb-4">
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5C85C7] block">
+                STUDIO MANAGEMENT
+              </span>
+              <h1 className="text-[22px] font-light uppercase tracking-[-0.02em] text-[#F5F5F5] mt-1">
+                ADMIN LOGIN
+              </h1>
+            </div>
+            <button
+              type="button"
+              onClick={onExitAdmin}
+              className="min-h-[44px] inline-flex items-center gap-1.5 border border-[#3A3A3A] px-3 py-2 font-mono text-[11px] uppercase text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>WEB</span>
+            </button>
+          </div>
+
+          <form onSubmit={handleLogin} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="admin-password"
+                className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#B8B8B8]"
+              >
+                PASSWORD ADMIN
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                required
+                autoFocus
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Masukkan password admin"
+                className="w-full min-h-[44px] bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[13px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
+              />
+            </div>
+
+            {loginError && (
+              <p
+                role="alert"
+                className="border border-[#234B8A] bg-[#090909] px-3 py-2 text-[12px] text-[#FFB4AB]"
+              >
+                {loginError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isLoggingIn}
+              className="w-full min-h-[44px] bg-[#F5F5F5] text-[#090909] px-5 py-2.5 text-[12px] uppercase tracking-[0.8px] hover:bg-[#D4D4D4] transition-colors duration-150 disabled:opacity-60"
+            >
+              {isLoggingIn ? 'MEMVERIFIKASI...' : 'MASUK PANEL ADMIN'}
+            </button>
+
+            <p className="text-[11px] leading-[17px] text-[#A3A3A3]">
+              Atur password kustom lewat variabel <code className="font-mono text-[#F5F5F5]">ADMIN_PASSWORD</code> di{' '}
+              <code className="font-mono text-[#F5F5F5]">.env.local</code>.
+            </p>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  const activeProductIndex = Math.max(
+    0,
+    draft.products.findIndex((p) => p.id === selectedProductId)
+  );
+  const selectedProduct = draft.products[activeProductIndex] ?? null;
+
+  const updateProduct = (
+    productId: string,
+    updater: (work: PhotoWork) => PhotoWork
+  ) => {
+    updateDraft((prev) => ({
+      ...prev,
+      products: prev.products.map((item) =>
+        item.id === productId ? updater(item) : item
+      ),
+    }));
+  };
+
+  const handleAddProduct = () => {
+    const newItem = createNewProduct(draft.products.length);
+    updateDraft((prev) => ({
+      ...prev,
+      products: [...prev.products, newItem],
+    }));
+    setSelectedProductId(newItem.id);
+    setActiveTab('products');
+  };
+
+  const handleDeleteProduct = (productId: string) => {
+    if (draft.products.length <= 1) {
+      setFeedback({
+        type: 'error',
+        text: 'Minimal harus ada 1 produk di katalog.',
+      });
+      return;
+    }
+    const nextProducts = draft.products.filter((item) => item.id !== productId);
+    updateDraft((prev) => ({
+      ...prev,
+      products: nextProducts,
+      promoPopup:
+        prev.promoPopup.targetWorkId === productId
+          ? { ...prev.promoPopup, targetWorkId: nextProducts[0]?.id ?? '' }
+          : prev.promoPopup,
+    }));
+    setSelectedProductId(nextProducts[0]?.id ?? '');
+  };
+
+  const handleMoveProduct = (index: number, delta: -1 | 1) => {
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= draft.products.length) return;
+    updateDraft((prev) => {
+      const next = [...prev.products];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIdx, 0, moved);
+      return { ...prev, products: next };
+    });
+  };
+
+  const updateSizeRow = (
+    productId: string,
+    sizeIdx: number,
+    patch: Partial<PrintSizeOption>
+  ) => {
+    updateProduct(productId, (work) => ({
+      ...work,
+      sizes: work.sizes.map((s, i) => (i === sizeIdx ? { ...s, ...patch } : s)),
+    }));
+  };
+
+  const addSizeRow = (productId: string) => {
+    updateProduct(productId, (work) => ({
+      ...work,
+      sizes: [
+        ...work.sizes,
+        { label: '90×120', dimensionsCm: '90 × 120 cm', priceGbp: 520 },
+      ],
+    }));
+  };
+
+  const removeSizeRow = (productId: string, sizeIdx: number) => {
+    updateProduct(productId, (work) => {
+      if (work.sizes.length <= 1) return work;
+      return {
+        ...work,
+        sizes: work.sizes.filter((_, idx) => idx !== sizeIdx),
+      };
+    });
+  };
+
+  const activePromoCandidates = draft.products.filter(
+    (p) => p.status !== 'SOLD_OUT'
+  );
+  const previewWork =
+    activePromoCandidates.find((p) => p.id === draft.promoPopup.targetWorkId) ??
+    activePromoCandidates[0];
+  const previewMinPrice = previewWork
+    ? Math.min(...previewWork.sizes.map((s) => s.priceGbp))
+    : 0;
+
+  return (
+    <div className="min-h-screen bg-[#090909] text-[#F5F5F5]">
+      <header className="sticky top-0 z-30 border-b border-[#242424] bg-[#090909] px-4 sm:px-8 py-4">
+        <div className="max-w-screen-xl mx-auto flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={onExitAdmin}
+              className="min-h-[44px] inline-flex items-center gap-2 border border-[#3A3A3A] px-3 py-2 font-mono text-[11px] uppercase text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>LIHAT WEBSITE</span>
+            </button>
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#5C85C7] block">
+                FRANCESCO GIOIA ARCHIVE
+              </span>
+              <h1 className="text-[18px] font-light uppercase tracking-[0.4px] text-[#F5F5F5]">
+                PANEL ADMIN KATALOG &amp; PROMO
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isDirty && (
+              <span className="font-mono text-[10px] uppercase tracking-[0.4px] text-[#5C85C7] border border-[#234B8A] px-2.5 py-2">
+                BELUM DISIMPAN
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={isSaving}
+              className="min-h-[44px] inline-flex items-center gap-2 bg-[#F5F5F5] text-[#090909] px-5 py-2 text-[12px] uppercase tracking-[0.8px] hover:bg-[#D4D4D4] transition-colors duration-150 disabled:opacity-60"
+            >
+              <Save className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isSaving ? 'MENYIMPAN...' : 'SIMPAN PERUBAHAN'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Logout admin"
+              className="min-h-[44px] inline-flex items-center gap-1.5 border border-[#3A3A3A] px-3 py-2 font-mono text-[11px] uppercase text-[#A3A3A3] hover:text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150"
+            >
+              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>KELUAR</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-screen-xl mx-auto px-4 sm:px-8 py-6 flex flex-col gap-6">
+        {feedback && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`border px-4 py-3 text-[13px] flex items-center justify-between gap-4 ${
+              feedback.type === 'success'
+                ? 'border-[#F5F5F5] bg-[#141414] text-[#F5F5F5]'
+                : 'border-[#234B8A] bg-[#141414] text-[#FFB4AB]'
+            }`}
+          >
+            <span>{feedback.text}</span>
+            <button
+              type="button"
+              onClick={onExitAdmin}
+              className="font-mono text-[11px] uppercase underline text-[#5C85C7] whitespace-nowrap"
+            >
+              BUKA STOREFRONT
+            </button>
+          </div>
+        )}
+
+        <div
+          role="tablist"
+          aria-label="Menu pengaturan admin"
+          className="flex flex-wrap border-b border-[#242424] gap-2"
+        >
+          {(
+            [
+              { id: 'products', label: '01 KATALOG, FOTO SEC 2 & 3, HARGA' },
+              { id: 'hero', label: '02 FOTO HERO (SECTION 1)' },
+              { id: 'popup', label: '03 POP-UP NOTIFIKASI & TOKO' },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-h-[44px] px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.5px] border-b-2 transition-colors duration-150 ${
+                  active
+                    ? 'border-[#234B8A] text-[#F5F5F5] bg-[#141414]'
+                    : 'border-transparent text-[#A3A3A3] hover:text-[#F5F5F5]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {activeTab === 'products' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-4 border border-[#242424] bg-[#101010] p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#242424]">
+                <span className="font-mono text-[11px] uppercase text-[#A3A3A3]">
+                  DAFTAR PRODUK ({draft.products.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAddProduct}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 bg-[#F5F5F5] text-[#090909] px-3 py-2 font-mono text-[11px] uppercase hover:bg-[#D4D4D4] transition-colors duration-150"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>TAMBAH PRODUK</span>
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {draft.products.map((product, index) => {
+                  const isSelected = product.id === selectedProduct?.id;
+                  const minPrice = Math.min(
+                    ...product.sizes.map((s) => s.priceGbp)
+                  );
+                  return (
+                    <div
+                      key={product.id}
+                      className={`border transition-colors duration-150 ${
+                        isSelected
+                          ? 'border-[#234B8A] bg-[#141414]'
+                          : 'border-[#242424] bg-[#090909]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProductId(product.id)}
+                        className="w-full p-3 flex items-center gap-3 text-left"
+                      >
+                        <EditorialImage
+                          src={product.image}
+                          alt={product.alt}
+                          fallbackTitle={product.printTitle}
+                          className="w-12 h-14 object-cover shrink-0 border border-[#242424]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <span className="font-mono text-[10px] uppercase text-[#5C85C7] block">
+                            {product.indexNumber} {product.seriesTitle} · {product.status}
+                          </span>
+                          <span className="text-[13px] uppercase text-[#F5F5F5] block truncate">
+                            {product.printTitle}
+                          </span>
+                          <span className="font-mono text-[11px] text-[#A3A3A3]">
+                            MULAI £{minPrice} · {product.sizes.length} UKURAN
+                          </span>
+                        </div>
+                      </button>
+                      <div className="flex items-center justify-between border-t border-[#242424] px-2 py-1">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={index === 0}
+                            onClick={() => handleMoveProduct(index, -1)}
+                            aria-label={`Naikkan ${product.printTitle}`}
+                            className="p-2 text-[#A3A3A3] hover:text-[#F5F5F5] disabled:opacity-30"
+                          >
+                            <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={index === draft.products.length - 1}
+                            onClick={() => handleMoveProduct(index, 1)}
+                            aria-label={`Turunkan ${product.printTitle}`}
+                            className="p-2 text-[#A3A3A3] hover:text-[#F5F5F5] disabled:opacity-30"
+                          >
+                            <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteProduct(product.id)}
+                          aria-label={`Hapus ${product.printTitle}`}
+                          className="inline-flex items-center gap-1 px-2 py-1.5 font-mono text-[10px] uppercase text-[#A3A3A3] hover:text-[#FFB4AB]"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>HAPUS</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {selectedProduct ? (
+              <div className="lg:col-span-8 border border-[#242424] bg-[#101010] p-5 sm:p-6 flex flex-col gap-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#242424] pb-4">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-[#5C85C7]">
+                      EDITING PRODUCT
+                    </span>
+                    <h2 className="text-[20px] font-light uppercase text-[#F5F5F5]">
+                      {selectedProduct.printTitle}
+                    </h2>
+                  </div>
+
+                  <div className="flex flex-col gap-1 min-w-[240px]">
+                    <label
+                      htmlFor="product-status-select"
+                      className="font-mono text-[10px] uppercase text-[#B8B8B8]"
+                    >
+                      STATUS PENJUALAN
+                    </label>
+                    <select
+                      id="product-status-select"
+                      value={selectedProduct.status}
+                      onChange={(e) =>
+                        updateProduct(selectedProduct.id, (w) => ({
+                          ...w,
+                          status: e.target.value as ProductSaleStatus,
+                        }))
+                      }
+                      className="min-h-[44px] bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[12px] text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
+                    >
+                      {STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-4">
+                  <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                    FOTO SECTION 2 (#EDITION / GAMBAR 1) &amp; SECTION 3 (#GALLERY / GAMBAR 2)
+                  </h3>
+
+                  <ImageUploadField
+                    label="Foto Utama: Section 2 (#edition, Gambar 1)"
+                    helper="Dipakai sebagai foto utama di Section 2 (#edition), Lightbox, dan secara default di Galeri Section 3."
+                    value={selectedProduct.image}
+                    fallbackTitle={selectedProduct.printTitle}
+                    onChange={(url) =>
+                      updateProduct(selectedProduct.id, (w) => ({
+                        ...w,
+                        image: url,
+                      }))
+                    }
+                  />
+
+                  <div className="border border-[#242424] bg-[#090909] p-3.5 flex flex-col gap-3">
+                    <label className="flex items-center gap-3 min-h-[44px] text-[13px] text-[#F5F5F5]">
+                      <input
+                        type="checkbox"
+                        checked={!selectedProduct.galleryImage}
+                        onChange={(e) =>
+                          updateProduct(selectedProduct.id, (w) => ({
+                            ...w,
+                            galleryImage: e.target.checked ? undefined : w.image,
+                          }))
+                        }
+                        className="w-4 h-4 accent-[#234B8A]"
+                      />
+                      <span>
+                        Gunakan foto yang sama untuk Section 3 (#gallery / Gambar 2)
+                      </span>
+                    </label>
+
+                    {selectedProduct.galleryImage !== undefined && (
+                      <ImageUploadField
+                        label="Foto Khusus: Section 3 (#gallery, Gambar 2)"
+                        helper="Opsional jika Anda ingin menampilkan foto berbeda di kolom Galeri."
+                        value={selectedProduct.galleryImage}
+                        fallbackTitle={selectedProduct.seriesTitle}
+                        onChange={(url) =>
+                          updateProduct(selectedProduct.id, (w) => ({
+                            ...w,
+                            galleryImage: url,
+                          }))
+                        }
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <TextField
+                    label="JUDUL CETAK (PRINT TITLE)"
+                    value={selectedProduct.printTitle}
+                    onChange={(val) =>
+                      updateProduct(selectedProduct.id, (w) => ({
+                        ...w,
+                        printTitle: val,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="NAMA SERI (SERIES TITLE)"
+                    value={selectedProduct.seriesTitle}
+                    onChange={(val) =>
+                      updateProduct(selectedProduct.id, (w) => ({
+                        ...w,
+                        seriesTitle: val,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="NOMOR INDEKS TAB (CONTOH: 01)"
+                    value={selectedProduct.indexNumber}
+                    onChange={(val) =>
+                      updateProduct(selectedProduct.id, (w) => ({
+                        ...w,
+                        indexNumber: val,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="LABEL SERI GALERI (CONTOH: SERIES 1)"
+                    value={selectedProduct.seriesLabel}
+                    onChange={(val) =>
+                      updateProduct(selectedProduct.id, (w) => ({
+                        ...w,
+                        seriesLabel: val,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="NOMOR EDISI (CONTOH: EDITION 01 / 25)"
+                    value={selectedProduct.editionNumber}
+                    onChange={(val) =>
+                      updateProduct(selectedProduct.id, (w) => ({
+                        ...w,
+                        editionNumber: val,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="TAHUN (CONTOH: ©2021)"
+                    value={selectedProduct.year}
+                    onChange={(val) =>
+                      updateProduct(selectedProduct.id, (w) => ({
+                        ...w,
+                        year: val,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="LOKASI FOTO"
+                    value={selectedProduct.location}
+                    onChange={(val) =>
+                      updateProduct(selectedProduct.id, (w) => ({
+                        ...w,
+                        location: val,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="SPESIFIKASI KAMERA"
+                    value={selectedProduct.cameraSpecs}
+                    onChange={(val) =>
+                      updateProduct(selectedProduct.id, (w) => ({
+                        ...w,
+                        cameraSpecs: val,
+                      }))
+                    }
+                  />
+                  <div className="sm:col-span-2">
+                    <TextField
+                      label="KETERANGAN KERTAS & CETAK"
+                      value={selectedProduct.paperStock}
+                      onChange={(val) =>
+                        updateProduct(selectedProduct.id, (w) => ({
+                          ...w,
+                          paperStock: val,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <TextField
+                      label="CATATAN KURATORIAL (LIGHTBOX)"
+                      multiline
+                      value={selectedProduct.curatorialNote}
+                      onChange={(val) =>
+                        updateProduct(selectedProduct.id, (w) => ({
+                          ...w,
+                          curatorialNote: val,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="border-t border-[#242424] pt-5 flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                      UKURAN CETAK &amp; HARGA (£ GBP)
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => addSizeRow(selectedProduct.id)}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 border border-[#F5F5F5] px-3 py-2 font-mono text-[11px] uppercase text-[#F5F5F5] hover:bg-[#F5F5F5] hover:text-[#090909] transition-colors duration-150"
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>TAMBAH HARGA / UKURAN</span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col gap-2.5">
+                    {selectedProduct.sizes.map((sizeOpt, sIdx) => (
+                      <div
+                        key={sIdx}
+                        className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 border border-[#242424] bg-[#090909] p-3 items-end"
+                      >
+                        <div className="sm:col-span-4">
+                          <TextField
+                            label="LABEL TOMBOL"
+                            value={sizeOpt.label}
+                            onChange={(val) =>
+                              updateSizeRow(selectedProduct.id, sIdx, {
+                                label: val,
+                              })
+                            }
+                          />
+                        </div>
+                        <div className="sm:col-span-4">
+                          <TextField
+                            label="DIMENSI LENGKAP"
+                            value={sizeOpt.dimensionsCm}
+                            onChange={(val) =>
+                              updateSizeRow(selectedProduct.id, sIdx, {
+                                dimensionsCm: val,
+                              })
+                            }
+                          />
+                        </div>
+                        <div className="sm:col-span-3 flex flex-col gap-1.5">
+                          <label
+                            htmlFor={`price-${selectedProduct.id}-${sIdx}`}
+                            className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#B8B8B8]"
+                          >
+                            HARGA (£)
+                          </label>
+                          <input
+                            id={`price-${selectedProduct.id}-${sIdx}`}
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={sizeOpt.priceGbp}
+                            onChange={(e) => {
+                              const nextPrice = Number(e.target.value);
+                              updateSizeRow(selectedProduct.id, sIdx, {
+                                priceGbp: Number.isFinite(nextPrice)
+                                  ? Math.max(0, nextPrice)
+                                  : 0,
+                              });
+                            }}
+                            className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 font-mono text-[13px] tabular-nums text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
+                          />
+                        </div>
+                        <div className="sm:col-span-1 flex justify-end">
+                          <button
+                            type="button"
+                            disabled={selectedProduct.sizes.length <= 1}
+                            onClick={() =>
+                              removeSizeRow(selectedProduct.id, sIdx)
+                            }
+                            aria-label="Hapus ukuran harga"
+                            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center border border-[#242424] text-[#A3A3A3] hover:text-[#FFB4AB] hover:border-[#234B8A] disabled:opacity-30"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        {activeTab === 'hero' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {HERO_SLOT_DEFS.map((slot) => (
+              <div
+                key={slot.keyPrefix}
+                className="border border-[#242424] bg-[#101010] p-5 flex flex-col gap-4"
+              >
+                <div>
+                  <span className="font-mono text-[10px] uppercase text-[#5C85C7]">
+                    SECTION 1
+                  </span>
+                  <h2 className="text-[16px] uppercase text-[#F5F5F5] mt-0.5">
+                    {slot.heading}
+                  </h2>
+                  <p className="text-[12px] text-[#A3A3A3] mt-1">{slot.helper}</p>
+                </div>
+
+                <ImageUploadField
+                  label="Foto Slot Hero"
+                  value={draft.heroMedia[slot.imageField]}
+                  fallbackTitle={draft.heroMedia[slot.titleField]}
+                  onChange={(url) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      heroMedia: { ...prev.heroMedia, [slot.imageField]: url },
+                    }))
+                  }
+                />
+
+                <TextField
+                  label="JUDUL KARYA HERO"
+                  value={draft.heroMedia[slot.titleField]}
+                  onChange={(val) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      heroMedia: { ...prev.heroMedia, [slot.titleField]: val },
+                    }))
+                  }
+                />
+
+                <TextField
+                  label="DESKRIPSI ALT FOTO"
+                  value={draft.heroMedia[slot.altField]}
+                  onChange={(val) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      heroMedia: { ...prev.heroMedia, [slot.altField]: val },
+                    }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {activeTab === 'popup' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-7 border border-[#242424] bg-[#101010] p-6 flex flex-col gap-5">
+              <div>
+                <span className="font-mono text-[10px] uppercase text-[#5C85C7]">
+                  STOREFRONT NOTIFICATION
+                </span>
+                <h2 className="text-[18px] font-light uppercase text-[#F5F5F5] mt-0.5">
+                  POP-UP NOTIFIKASI PENJUALAN &amp; PRE-ORDER
+                </h2>
+                <p className="text-[13px] text-[#A3A3A3] mt-1">
+                  Muncul otomatis di pojok layar saat pengunjung membuka website selama ada produk aktif dijual atau pre-order. Klik langsung mengarahkan ke Section 2 (#edition).
+                </p>
+              </div>
+
+              <label className="flex items-center gap-3 min-h-[44px] border border-[#242424] bg-[#090909] px-4 py-3 text-[13px] text-[#F5F5F5]">
+                <input
+                  type="checkbox"
+                  checked={draft.promoPopup.enabled}
+                  onChange={(e) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      promoPopup: {
+                        ...prev.promoPopup,
+                        enabled: e.target.checked,
+                      },
+                    }))
+                  }
+                  className="w-4 h-4 accent-[#234B8A]"
+                />
+                <span>Aktifkan Pop-up Notifikasi saat website dibuka</span>
+              </label>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#B8B8B8]">
+                  POSISI POP-UP DI LAYAR
+                </span>
+                <div className="grid grid-cols-2 gap-3">
+                  {(
+                    [
+                      { value: 'bottom-left', label: 'POJOK KIRI BAWAH' },
+                      { value: 'bottom-right', label: 'POJOK KANAN BAWAH' },
+                    ] as const
+                  ).map((pos) => {
+                    const selected = draft.promoPopup.position === pos.value;
+                    return (
+                      <button
+                        key={pos.value}
+                        type="button"
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            promoPopup: {
+                              ...prev.promoPopup,
+                              position: pos.value,
+                            },
+                          }))
+                        }
+                        className={`min-h-[44px] px-4 py-2 border font-mono text-[11px] uppercase transition-colors duration-150 ${
+                          selected
+                            ? 'border-[#234B8A] bg-[#F5F5F5] text-[#090909]'
+                            : 'border-[#3A3A3A] bg-[#090909] text-[#F5F5F5] hover:border-[#F5F5F5]'
+                        }`}
+                      >
+                        {pos.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="popup-target-work"
+                  className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#B8B8B8]"
+                >
+                  PRODUK TARGET YANG DIPROMOSIKAN
+                </label>
+                <select
+                  id="popup-target-work"
+                  value={draft.promoPopup.targetWorkId}
+                  onChange={(e) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      promoPopup: {
+                        ...prev.promoPopup,
+                        targetWorkId: e.target.value,
+                      },
+                    }))
+                  }
+                  className="min-h-[44px] bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[13px] text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
+                >
+                  {draft.products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.indexNumber} {p.printTitle} ({p.status})
+                    </option>
+                  ))}
+                </select>
+                {activePromoCandidates.length === 0 && (
+                  <p className="text-[12px] text-[#FFB4AB]">
+                    Semua produk berstatus SOLD OUT. Ubah status minimal 1 produk agar pop-up tampil.
+                  </p>
+                )}
+              </div>
+
+              <TextField
+                label="LABEL BADGE STATUS (CONTOH: PRE-ORDER OPEN)"
+                value={draft.promoPopup.badgeText}
+                onChange={(val) =>
+                  updateDraft((prev) => ({
+                    ...prev,
+                    promoPopup: { ...prev.promoPopup, badgeText: val },
+                  }))
+                }
+              />
+
+              <TextField
+                label="PESAN SINGKAT POP-UP"
+                value={draft.promoPopup.headline}
+                onChange={(val) =>
+                  updateDraft((prev) => ({
+                    ...prev,
+                    promoPopup: { ...prev.promoPopup, headline: val },
+                  }))
+                }
+              />
+
+              <TextField
+                label="TEKS TOMBOL ARAHAN"
+                value={draft.promoPopup.ctaLabel}
+                onChange={(val) =>
+                  updateDraft((prev) => ({
+                    ...prev,
+                    promoPopup: { ...prev.promoPopup, ctaLabel: val },
+                  }))
+                }
+              />
+
+              <div className="border-t border-[#242424] pt-5 flex flex-col gap-4">
+                <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                  PENGATURAN CHECKOUT &amp; RESET
+                </h3>
+                <TextField
+                  label="EMAIL PENERIMA PESANAN COLLECTOR BAG"
+                  value={draft.orderEmail}
+                  onChange={(val) =>
+                    updateDraft((prev) => ({ ...prev, orderEmail: val }))
+                  }
+                  placeholder="abelagaphe@gmail.com"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    disabled={isSaving}
+                    className={`min-h-[44px] inline-flex items-center gap-2 border px-4 py-2 font-mono text-[11px] uppercase transition-colors duration-150 ${
+                      confirmReset
+                        ? 'border-[#234B8A] bg-[#234B8A] text-[#F5F5F5]'
+                        : 'border-[#3A3A3A] text-[#A3A3A3] hover:text-[#F5F5F5] hover:border-[#F5F5F5]'
+                    }`}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {confirmReset
+                        ? 'KLIK LAGI UNTUK KONFIRMASI RESET'
+                        : 'RESET KE DATA AWAL'}
+                    </span>
+                  </button>
+                  {confirmReset && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="min-h-[44px] px-3 py-2 font-mono text-[11px] uppercase text-[#A3A3A3] hover:text-[#F5F5F5]"
+                    >
+                      BATAL
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 border border-[#242424] bg-[#101010] p-6 flex flex-col gap-4">
+              <span className="font-mono text-[10px] uppercase text-[#5C85C7]">
+                PRATINJAU POP-UP ({draft.promoPopup.position === 'bottom-left' ? 'KIRI BAWAH' : 'KANAN BAWAH'})
+              </span>
+              {!draft.promoPopup.enabled || !previewWork ? (
+                <p className="text-[13px] text-[#A3A3A3] border border-[#242424] bg-[#090909] p-4">
+                  Pop-up saat ini tidak akan tampil (nonaktif atau produk berstatus SOLD OUT).
+                </p>
+              ) : (
+                <div className="border border-[#2A2A2A] border-t-2 border-t-[#234B8A] bg-[#0F0F0F] p-4 flex flex-col gap-3">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#5C85C7]">
+                    {draft.promoPopup.badgeText || previewWork.status}
+                  </span>
+                  <div className="flex items-center gap-3.5">
+                    <EditorialImage
+                      src={previewWork.image}
+                      alt={previewWork.alt}
+                      fallbackTitle={previewWork.printTitle}
+                      className="w-16 h-20 object-cover shrink-0 border border-[#242424]"
+                    />
+                    <div className="min-w-0 flex-1 flex flex-col gap-1">
+                      <span className="font-mono text-[10px] uppercase text-[#B8B8B8]">
+                        {previewWork.indexNumber} {previewWork.seriesTitle}
+                      </span>
+                      <span className="text-[13px] uppercase text-[#F5F5F5] truncate">
+                        {previewWork.printTitle}
+                      </span>
+                      <p className="text-[12px] text-[#C4C4C4] line-clamp-2">
+                        {draft.promoPopup.headline}
+                      </p>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="font-mono text-[12px] text-[#F5F5F5]">
+                          FROM £{previewMinPrice}
+                        </span>
+                        <span className="font-mono text-[10px] uppercase text-[#5C85C7] underline underline-offset-4">
+                          {draft.promoPopup.ctaLabel || 'VIEW EDITION'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

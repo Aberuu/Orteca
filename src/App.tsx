@@ -1,32 +1,91 @@
 import { useEffect, useState } from 'react';
+import { AdminPanel } from './components/AdminPanel';
 import { BagDrawer, BagItem } from './components/BagDrawer';
 import { ColophonSection } from './components/ColophonSection';
 import { GallerySection } from './components/GallerySection';
 import { HeroSection } from './components/HeroSection';
 import { LightboxModal } from './components/LightboxModal';
 import { OnSaleSection } from './components/OnSaleSection';
+import { PromoPopup } from './components/PromoPopup';
 import {
+  DEFAULT_STORE_DATA,
   FEATURED_ON_SALE_WORK,
   HERO_PROFILE_IMAGE,
   PhotoWork,
   PrintSizeOption,
-  SERIES_WORKS,
+  StoreData,
 } from './data/portfolio';
+import { fetchStoreData } from './lib/storeApi';
+
+function checkIsAdminLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.location.hash === '#admin' ||
+    window.location.pathname === '/admin' ||
+    window.location.pathname === '/admin/'
+  );
+}
 
 export default function App() {
-  const [selectedEditionWork, setSelectedEditionWork] = useState<PhotoWork>(
-    FEATURED_ON_SALE_WORK
+  const [storeData, setStoreData] = useState<StoreData>(DEFAULT_STORE_DATA);
+  const [isAdminRoute, setIsAdminRoute] = useState<boolean>(
+    checkIsAdminLocation
+  );
+  const [selectedEditionWorkId, setSelectedEditionWorkId] = useState<string>(
+    FEATURED_ON_SALE_WORK.id
   );
   const [lightboxWork, setLightboxWork] = useState<PhotoWork | null>(null);
   const [bagOpen, setBagOpen] = useState(false);
   const [bagItems, setBagItems] = useState<BagItem[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [popupDismissed, setPopupDismissed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchStoreData()
+      .then((remoteStore) => {
+        if (cancelled) return;
+        setStoreData(remoteStore);
+        setSelectedEditionWorkId((prevId) => {
+          const exists = remoteStore.products.some((p) => p.id === prevId);
+          return exists ? prevId : remoteStore.products[0]?.id ?? '';
+        });
+      })
+      .catch(() => {
+        // Keep bundled default catalog when static preview runs without Express backend.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const syncRoute = () => setIsAdminRoute(checkIsAdminLocation());
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+    };
+  }, []);
 
   useEffect(() => {
     if (!toastMessage) return;
     const timer = window.setTimeout(() => setToastMessage(null), 4000);
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
+
+  const handleOpenAdmin = () => {
+    window.location.hash = 'admin';
+    setIsAdminRoute(true);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const handleExitAdmin = () => {
+    window.history.replaceState({}, '', '/');
+    setIsAdminRoute(false);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
 
   const handleAddToBag = (
     work: PhotoWork,
@@ -65,43 +124,91 @@ export default function App() {
     setBagItems((prev) => prev.filter((item) => item.key !== key));
   };
 
-  const handleSelectForEdition = (work: PhotoWork) => {
+  const scrollToEditionWithWork = (work: PhotoWork) => {
     const matchedSeries =
-      SERIES_WORKS.find((item) => item.id === work.id) ??
-      FEATURED_ON_SALE_WORK;
-    setSelectedEditionWork(matchedSeries);
+      storeData.products.find((item) => item.id === work.id) ??
+      storeData.products[0];
+    if (matchedSeries) {
+      setSelectedEditionWorkId(matchedSeries.id);
+    }
     const editionEl = document.getElementById('edition');
     if (editionEl) {
       editionEl.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
+  const handleNavigateFromPopup = (work: PhotoWork) => {
+    setPopupDismissed(true);
+    scrollToEditionWithWork(work);
+  };
+
+  if (isAdminRoute) {
+    return (
+      <AdminPanel
+        storeData={storeData}
+        onStoreUpdated={(next) => {
+          setStoreData(next);
+          setSelectedEditionWorkId((prevId) => {
+            const exists = next.products.some((p) => p.id === prevId);
+            return exists ? prevId : next.products[0]?.id ?? '';
+          });
+          setPopupDismissed(false);
+        }}
+        onExitAdmin={handleExitAdmin}
+      />
+    );
+  }
+
+  const selectedEditionWork =
+    storeData.products.find((item) => item.id === selectedEditionWorkId) ??
+    storeData.products[0] ??
+    null;
+
   const bagCount = bagItems.reduce((sum, item) => sum + item.quantity, 0);
-  const allInspectableWorks = [HERO_PROFILE_IMAGE, ...SERIES_WORKS];
+  const heroProfileWork: PhotoWork = {
+    ...HERO_PROFILE_IMAGE,
+    image: storeData.heroMedia.profileImage,
+    printTitle: storeData.heroMedia.profileTitle,
+    alt: storeData.heroMedia.profileAlt,
+  };
+  const allInspectableWorks = [heroProfileWork, ...storeData.products];
 
   return (
     <div className="min-h-screen bg-[#090909] text-[#F5F5F5] selection:bg-[#F5F5F5] selection:text-[#090909]">
-      {/* Screen 1: Hero */}
       <HeroSection
         bagCount={bagCount}
+        heroMedia={storeData.heroMedia}
+        products={storeData.products}
         onOpenBag={() => setBagOpen(true)}
         onInspectWork={setLightboxWork}
       />
 
-      {/* Screen 2: On Sale Product Showcase */}
       <OnSaleSection
+        works={storeData.products}
         selectedWork={selectedEditionWork}
-        onSelectWork={setSelectedEditionWork}
+        onSelectWork={(work) => setSelectedEditionWorkId(work.id)}
         onAddToBag={handleAddToBag}
       />
 
-      {/* Screen 3: 4-Column Editorial Gallery */}
-      <GallerySection onInspectWork={setLightboxWork} />
+      <GallerySection
+        works={storeData.products}
+        onInspectWork={setLightboxWork}
+      />
 
-      {/* Colophon & Exhibitions */}
-      <ColophonSection onOpenBag={() => setBagOpen(true)} />
+      <ColophonSection
+        onOpenBag={() => setBagOpen(true)}
+        onOpenAdmin={handleOpenAdmin}
+      />
 
-      {/* Purchase Status Toast (matching Stitch 2_-_On_Sale_Product.html) */}
+      {!popupDismissed && (
+        <PromoPopup
+          config={storeData.promoPopup}
+          products={storeData.products}
+          onNavigateToEdition={handleNavigateFromPopup}
+          onDismiss={() => setPopupDismissed(true)}
+        />
+      )}
+
       {toastMessage && (
         <div
           role="status"
@@ -117,27 +224,26 @@ export default function App() {
               setToastMessage(null);
               setBagOpen(true);
             }}
-            className="font-mono text-[11px] uppercase text-[#C35624] hover:underline cursor-pointer"
+            className="font-mono text-[11px] uppercase text-[#5C85C7] hover:underline cursor-pointer"
           >
             OPEN BAG
           </button>
         </div>
       )}
 
-      {/* Fullscreen Lightbox */}
       <LightboxModal
         work={lightboxWork}
         allWorks={allInspectableWorks}
         onClose={() => setLightboxWork(null)}
         onNavigate={setLightboxWork}
-        onSelectForEdition={handleSelectForEdition}
+        onSelectForEdition={scrollToEditionWithWork}
         onAddToBag={handleAddToBag}
       />
 
-      {/* Collector Print Bag Drawer */}
       <BagDrawer
         isOpen={bagOpen}
         items={bagItems}
+        orderEmail={storeData.orderEmail}
         onClose={() => setBagOpen(false)}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}

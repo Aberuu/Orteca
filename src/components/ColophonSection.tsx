@@ -1,8 +1,12 @@
 interface ColophonSectionProps {
   onOpenBag: () => void;
+  onOpenAdmin: () => void;
 }
 
-export function ColophonSection({ onOpenBag }: ColophonSectionProps) {
+export function ColophonSection({
+  onOpenBag,
+  onOpenAdmin,
+}: ColophonSectionProps) {
   return (
     <footer
       id="about"
@@ -88,6 +92,16 @@ export function ColophonSection({ onOpenBag }: ColophonSectionProps) {
             className="hover:text-[#F5F5F5] transition-colors duration-150"
           >
             BACK TO TOP ↑
+          </a>
+          <a
+            href="#admin"
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenAdmin();
+            }}
+            className="hover:text-[#F5F5F5] transition-colors duration-150"
+          >
+            ADMIN
           </a>
           <span>OCTOBER, 2021</span>
         </div>

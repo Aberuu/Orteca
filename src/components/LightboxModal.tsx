@@ -64,7 +64,7 @@ export function LightboxModal({
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-4 border-b border-[#242424] pb-4">
         <div className="flex items-center gap-4">
-          <span className="font-mono text-[11px] uppercase tabular-nums text-[#C35624]">
+          <span className="font-mono text-[11px] uppercase tabular-nums text-[#5C85C7]">
             {work.seriesLabel}
           </span>
           <span className="text-[12px] uppercase tracking-[0.8px] text-[#F5F5F5]">
@@ -138,13 +138,26 @@ export function LightboxModal({
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
-            <button
-              type="button"
-              onClick={() => onAddToBag(work, defaultSize, 'PURCHASE')}
-              className="flex-1 bg-[#F5F5F5] text-[#090909] px-5 py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#A3A3A3] transition-colors duration-150 whitespace-nowrap cursor-pointer"
-            >
-              ADD {defaultSize.label} PRINT · £{defaultSize.priceGbp}
-            </button>
+            {work.status === 'SOLD_OUT' ? (
+              <span className="flex-1 border border-[#3A3A3A] text-[#A3A3A3] px-5 py-3 text-center font-mono text-[12px] tracking-[0.8px] uppercase whitespace-nowrap">
+                EDITION SOLD OUT
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  onAddToBag(
+                    work,
+                    defaultSize,
+                    work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'PURCHASE'
+                  )
+                }
+                className="flex-1 bg-[#F5F5F5] text-[#090909] px-5 py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#A3A3A3] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+              >
+                {work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'ADD'}{' '}
+                {defaultSize.label} PRINT · £{defaultSize.priceGbp}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

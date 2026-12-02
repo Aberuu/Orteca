@@ -2,7 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-accent: #C35624;
+  --color-accent: #234B8A;
   --color-primary: #F5F5F5;
   --color-on-primary: #090909;
   --color-secondary: #A3A3A3;
@@ -40,6 +40,20 @@
 
   * {
     border-radius: 0px;
+  }
+
+  a[href],
+  button:not(:disabled),
+  select:not(:disabled),
+  label[for],
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled {
+    cursor: not-allowed;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -137,4 +151,19 @@
 
 .edition-text-fade {
   animation: editionTextFade 450ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes promoPopupEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.promo-popup-enter {
+  animation: promoPopupEnter 420ms cubic-bezier(0.32, 0.72, 0, 1);
 }
