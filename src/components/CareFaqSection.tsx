@@ -153,8 +153,8 @@ export function CareFaqSection() {
                 className="care-accordion-panel bg-[#0D0D0D]"
               >
                 <div className="care-accordion-inner">
-                  <div className="max-w-screen-xl mx-auto px-4 sm:px-8 pb-5 pt-1">
-                    <p className="border-l-2 border-[#234B8A] pl-4 sm:pl-6 max-w-3xl text-[13px] sm:text-[14px] leading-[1.6] text-[#D4D4D4]">
+                  <div className="max-w-screen-xl mx-auto px-4 sm:px-8 pb-6 pt-2">
+                    <p className="border-l-2 border-[#234B8A] pl-4 sm:pl-6 sm:ml-11 max-w-4xl text-[13px] sm:text-[14px] leading-[1.7] text-[#D4D4D4]">
                       {item.answer}
                     </p>
                   </div>
