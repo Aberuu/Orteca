@@ -1,3 +1,4 @@
+import { CSSProperties } from 'react';
 import {
   DEFAULT_HERO_CROP,
   HERO_CROSSWALK_WORK,
@@ -14,6 +15,16 @@ interface HeroSectionProps {
   products: PhotoWork[];
   onInspectWork: (work: PhotoWork) => void;
 }
+
+const HERO_HEADLINE_LINES: {
+  text: string;
+  indentClass: string;
+  delayMs: string;
+}[] = [
+  { text: "HELLO, I'M", indentClass: 'text-left', delayMs: '300ms' },
+  { text: 'FRANCESCO', indentClass: 'pl-[16%] sm:pl-[24%]', delayMs: '390ms' },
+  { text: 'GIOIA', indentClass: 'pl-[26%] sm:pl-[36%]', delayMs: '480ms' },
+];
 
 export function HeroSection({
   heroMedia,
@@ -54,7 +65,7 @@ export function HeroSection({
       id="top"
       className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between px-4 sm:px-8 py-6 max-w-screen-xl mx-auto"
     >
-      <header className="flex items-center justify-between gap-4 w-full">
+      <header className="hero-chrome-top flex items-center justify-between gap-4 w-full">
         <a
           href="#top"
           className="min-h-[44px] inline-flex items-center text-[11px] sm:text-[12px] leading-[16px] tracking-[0.8px] uppercase text-[#F5F5F5] hover:text-[#5C85C7] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
@@ -83,90 +94,102 @@ export function HeroSection({
 
       <main className="relative flex-1 flex flex-col items-center justify-center py-6 sm:py-8">
         <div className="relative w-full max-w-[960px] mx-auto flex flex-col items-center">
-          <div className="relative w-[250px] sm:w-[320px] md:w-[360px] lg:w-[390px] h-[330px] sm:h-[420px] md:h-[470px] lg:h-[510px] mx-auto">
-            <button
-              type="button"
-              onClick={() => onInspectWork(profileWork)}
-              aria-label={`Inspect ${profileWork.printTitle}`}
-              className="absolute inset-0 z-[1] -rotate-[7deg] -translate-x-2 -translate-y-4 overflow-hidden group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
-            >
-              <div
-                className="w-full h-full"
-                style={getCropTransformStyle(heroMedia.profileCrop, DEFAULT_HERO_CROP)}
+          <div className="relative w-[250px] sm:w-[320px] md:w-[360px] lg:w-[390px] h-[330px] sm:h-[420px] md:h-[470px] lg:h-[510px] mx-auto hero-deck">
+            <div className="absolute inset-0 z-[1] hero-enter-back-left">
+              <button
+                type="button"
+                onClick={() => onInspectWork(profileWork)}
+                aria-label={`Inspect ${profileWork.printTitle}`}
+                className="hero-card-back-left absolute inset-0 w-full h-full overflow-hidden group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
               >
-                <EditorialImage
-                  src={profileWork.image}
-                  alt={profileWork.alt}
-                  fallbackTitle={profileWork.printTitle}
-                  style={getCropImageStyle(heroMedia.profileCrop, DEFAULT_HERO_CROP)}
-                  className="hero-card-img w-full h-full object-cover"
-                />
-              </div>
-            </button>
+                <div
+                  className="w-full h-full"
+                  style={getCropTransformStyle(heroMedia.profileCrop, DEFAULT_HERO_CROP)}
+                >
+                  <EditorialImage
+                    src={profileWork.image}
+                    alt={profileWork.alt}
+                    fallbackTitle={profileWork.printTitle}
+                    style={getCropImageStyle(heroMedia.profileCrop, DEFAULT_HERO_CROP)}
+                    className="hero-card-img w-full h-full object-cover"
+                  />
+                </div>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => onInspectWork(rightCardWork)}
-              aria-label={`Inspect ${rightCardWork.printTitle}`}
-              className="absolute inset-0 z-[2] rotate-[8deg] translate-x-5 -translate-y-1 overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.55)] group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
-            >
-              <div
-                className="w-full h-full"
-                style={getCropTransformStyle(heroMedia.rightCardCrop, DEFAULT_HERO_CROP)}
+            <div className="absolute inset-0 z-[2] hero-enter-back-right">
+              <button
+                type="button"
+                onClick={() => onInspectWork(rightCardWork)}
+                aria-label={`Inspect ${rightCardWork.printTitle}`}
+                className="hero-card-back-right absolute inset-0 w-full h-full overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.55)] group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
               >
-                <EditorialImage
-                  src={rightCardWork.image}
-                  alt={rightCardWork.alt}
-                  fallbackTitle={rightCardWork.printTitle}
-                  style={getCropImageStyle(heroMedia.rightCardCrop, DEFAULT_HERO_CROP)}
-                  className="hero-card-img w-full h-full object-cover"
-                />
-              </div>
-            </button>
+                <div
+                  className="w-full h-full"
+                  style={getCropTransformStyle(heroMedia.rightCardCrop, DEFAULT_HERO_CROP)}
+                >
+                  <EditorialImage
+                    src={rightCardWork.image}
+                    alt={rightCardWork.alt}
+                    fallbackTitle={rightCardWork.printTitle}
+                    style={getCropImageStyle(heroMedia.rightCardCrop, DEFAULT_HERO_CROP)}
+                    className="hero-card-img w-full h-full object-cover"
+                  />
+                </div>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => onInspectWork(frontPortraitWork)}
-              aria-label={`Inspect ${frontPortraitWork.printTitle}`}
-              className="absolute inset-0 z-[5] overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.7)] group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
-            >
-              <div
-                className="w-full h-full"
-                style={getCropTransformStyle(heroMedia.leftPortraitCrop, DEFAULT_HERO_CROP)}
+            <div className="absolute inset-0 z-[5] hero-enter-front">
+              <button
+                type="button"
+                onClick={() => onInspectWork(frontPortraitWork)}
+                aria-label={`Inspect ${frontPortraitWork.printTitle}`}
+                className="hero-card-front absolute inset-0 w-full h-full overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.7)] group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
               >
-                <EditorialImage
-                  src={frontPortraitWork.image}
-                  alt={frontPortraitWork.alt}
-                  fallbackTitle={frontPortraitWork.printTitle}
-                  fetchPriority="high"
-                  style={getCropImageStyle(heroMedia.leftPortraitCrop, DEFAULT_HERO_CROP)}
-                  className="hero-card-img w-full h-full object-cover"
+                <div
+                  className="w-full h-full"
+                  style={getCropTransformStyle(heroMedia.leftPortraitCrop, DEFAULT_HERO_CROP)}
+                >
+                  <div className="w-full h-full hero-enter-photo-settle">
+                    <EditorialImage
+                      src={frontPortraitWork.image}
+                      alt={frontPortraitWork.alt}
+                      fallbackTitle={frontPortraitWork.printTitle}
+                      fetchPriority="high"
+                      style={getCropImageStyle(heroMedia.leftPortraitCrop, DEFAULT_HERO_CROP)}
+                      className="hero-card-img w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(9,9,9,0.72)_0%,rgba(9,9,9,0.28)_48%,transparent_100%)]"
                 />
-              </div>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(9,9,9,0.72)_0%,rgba(9,9,9,0.28)_48%,transparent_100%)]"
-              />
-            </button>
+              </button>
+            </div>
           </div>
 
           <div className="-mt-20 sm:-mt-32 md:-mt-40 lg:-mt-44 relative z-10 w-full pointer-events-none select-none">
             <h1 className="hero-ref-type text-[#F5F5F5]">
-              <span className="block text-left whitespace-nowrap">
-                HELLO, I&apos;M
-              </span>
-              <span className="block pl-[16%] sm:pl-[24%] whitespace-nowrap">
-                FRANCESCO
-              </span>
-              <span className="block pl-[26%] sm:pl-[36%] whitespace-nowrap">
-                GIOIA
-              </span>
+              {HERO_HEADLINE_LINES.map((line) => (
+                <span
+                  key={line.text}
+                  className="block overflow-hidden pb-[0.06em] -mb-[0.06em]"
+                >
+                  <span
+                    className={`block hero-line-reveal whitespace-nowrap ${line.indentClass}`}
+                    style={{ '--hero-line-delay': line.delayMs } as CSSProperties}
+                  >
+                    {line.text}
+                  </span>
+                </span>
+              ))}
             </h1>
           </div>
         </div>
       </main>
 
-      <footer className="flex flex-col sm:flex-row items-center justify-between gap-3 w-full pt-6">
+      <footer className="hero-chrome-bottom flex flex-col sm:flex-row items-center justify-between gap-3 w-full pt-6">
         <span className="text-[10px] leading-[14px] tracking-[0.6px] uppercase text-[#F5F5F5] whitespace-nowrap">
           FRANCESCO GIOIA
         </span>

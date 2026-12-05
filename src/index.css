@@ -64,8 +64,10 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
     }
   }
 }
@@ -175,4 +177,149 @@
 
 .promo-popup-enter {
   animation: promoPopupEnter 420ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Section 1 Hero editorial deck fan-out + masked text choreography. */
+@keyframes heroFrontReveal {
+  from {
+    opacity: 0;
+    clip-path: inset(10% 0% 0% 0%);
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0%);
+    transform: translateY(0);
+  }
+}
+
+.hero-enter-front {
+  animation: heroFrontReveal 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes heroFrontPhotoSettle {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.hero-enter-photo-settle {
+  animation: heroFrontPhotoSettle 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes heroBackRightFan {
+  from {
+    opacity: 0;
+    transform: translate(-20px, 8px) rotate(-8deg) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-enter-back-right {
+  animation: heroBackRightFan 580ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+@keyframes heroBackLeftFan {
+  from {
+    opacity: 0;
+    transform: translate(12px, 18px) rotate(7deg) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-enter-back-left {
+  animation: heroBackLeftFan 580ms cubic-bezier(0.22, 1, 0.36, 1) 250ms both;
+}
+
+@keyframes heroLineReveal {
+  from {
+    opacity: 0;
+    transform: translateY(108%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0%);
+  }
+}
+
+.hero-line-reveal {
+  animation: heroLineReveal 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--hero-line-delay, 300ms) both;
+}
+
+@keyframes heroChromeTop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-chrome-top {
+  animation: heroChromeTop 440ms cubic-bezier(0.22, 1, 0.36, 1) 520ms both;
+}
+
+@keyframes heroChromeBottom {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-chrome-bottom {
+  animation: heroChromeBottom 440ms cubic-bezier(0.22, 1, 0.36, 1) 560ms both;
+}
+
+/* Native transforms separate deck spread from inner crop and hover image zoom. */
+.hero-card-back-left {
+  transform: translate(-8px, -16px) rotate(-7deg);
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-card-back-right {
+  transform: translate(20px, -4px) rotate(8deg);
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-card-front {
+  transform: translateY(0);
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-deck:hover .hero-card-back-left,
+  .hero-deck:focus-within .hero-card-back-left {
+    transform: translate(-22px, -24px) rotate(-10deg);
+  }
+
+  .hero-deck:hover .hero-card-back-right,
+  .hero-deck:focus-within .hero-card-back-right {
+    transform: translate(34px, -8px) rotate(11deg);
+  }
+
+  .hero-deck:hover .hero-card-front,
+  .hero-deck:focus-within .hero-card-front {
+    transform: translateY(-4px);
+  }
 }
