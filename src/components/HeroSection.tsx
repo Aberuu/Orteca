@@ -21,9 +21,9 @@ const HERO_HEADLINE_LINES: {
   indentClass: string;
   delayMs: string;
 }[] = [
-  { text: "HELLO, I'M", indentClass: 'text-left', delayMs: '300ms' },
-  { text: 'FRANCESCO', indentClass: 'pl-[16%] sm:pl-[24%]', delayMs: '390ms' },
-  { text: 'GIOIA', indentClass: 'pl-[26%] sm:pl-[36%]', delayMs: '480ms' },
+  { text: 'CREATIVITY', indentClass: 'text-left', delayMs: '300ms' },
+  { text: 'HAS NO', indentClass: 'pl-[12%] sm:pl-[24%]', delayMs: '390ms' },
+  { text: 'LIMIT.', indentClass: 'pl-[20%] sm:pl-[36%]', delayMs: '480ms' },
 ];
 
 export function HeroSection({
@@ -63,14 +63,14 @@ export function HeroSection({
   return (
     <section
       id="top"
-      className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between px-4 sm:px-8 py-6 max-w-screen-xl mx-auto"
+      className="min-h-[100svh] lg:min-h-screen overflow-x-clip bg-[#090909] text-[#F5F5F5] flex flex-col justify-between px-4 sm:px-8 py-5 sm:py-6 max-w-screen-xl mx-auto"
     >
       <header className="hero-chrome-top flex items-center justify-between gap-4 w-full">
         <a
           href="#top"
           className="min-h-[44px] inline-flex items-center text-[11px] sm:text-[12px] leading-[16px] tracking-[0.8px] uppercase text-[#F5F5F5] hover:text-[#5C85C7] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
         >
-          FRANCESCO GIOIA
+          ORTECA COMPANY
         </a>
 
         <nav
@@ -94,7 +94,7 @@ export function HeroSection({
 
       <main className="relative flex-1 flex flex-col items-center justify-center py-6 sm:py-8">
         <div className="relative w-full max-w-[960px] mx-auto flex flex-col items-center">
-          <div className="relative w-[250px] sm:w-[320px] md:w-[360px] lg:w-[390px] h-[330px] sm:h-[420px] md:h-[470px] lg:h-[510px] mx-auto hero-deck">
+          <div className="relative w-[228px] min-[400px]:w-[250px] sm:w-[320px] md:w-[360px] lg:w-[390px] h-[300px] min-[400px]:h-[330px] sm:h-[420px] md:h-[470px] lg:h-[510px] mx-auto hero-deck">
             <div className="absolute inset-0 z-[1] hero-enter-back-left">
               <button
                 type="button"
@@ -169,7 +169,7 @@ export function HeroSection({
             </div>
           </div>
 
-          <div className="-mt-20 sm:-mt-32 md:-mt-40 lg:-mt-44 relative z-10 w-full pointer-events-none select-none">
+          <div className="-mt-16 min-[400px]:-mt-20 sm:-mt-32 md:-mt-40 lg:-mt-44 relative z-10 w-full pointer-events-none select-none">
             <h1 className="hero-ref-type text-[#F5F5F5]">
               {HERO_HEADLINE_LINES.map((line) => (
                 <span
@@ -191,14 +191,14 @@ export function HeroSection({
 
       <footer className="hero-chrome-bottom flex flex-col sm:flex-row items-center justify-between gap-3 w-full pt-6">
         <span className="text-[10px] leading-[14px] tracking-[0.6px] uppercase text-[#F5F5F5] whitespace-nowrap">
-          FRANCESCO GIOIA
+          ORTECA COMPANY
         </span>
         <p className="text-[10px] leading-[14px] tracking-[0.6px] uppercase text-[#F5F5F5] text-center">
-          <span className="block">A STREET PHOTOGRAPHER</span>
-          <span className="block">BASED IN LONDON</span>
+          <span className="block">PRE-ORDER BASED</span>
+          <span className="block">INDONESIA · EST. 2024</span>
         </p>
         <span className="font-mono text-[10px] leading-[14px] tracking-[0.6px] uppercase text-[#F5F5F5] tabular-nums whitespace-nowrap">
-          ©2021
+          ©2026
         </span>
       </footer>
     </section>

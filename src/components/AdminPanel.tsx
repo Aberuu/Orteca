@@ -11,12 +11,18 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  DEFAULT_GARMENT_SIZES,
+  DEFAULT_WHATSAPP_NUMBER,
   HeroMediaConfig,
   ImageCrop,
   PhotoWork,
   PrintSizeOption,
   ProductSaleStatus,
+  SERIES_WORKS,
   StoreData,
+  formatPriceIdr,
+  getLowestPriceIdr,
+  getOptionPriceIdr,
 } from '../data/portfolio';
 import {
   checkAdminSession,
@@ -38,10 +44,10 @@ interface AdminPanelProps {
 type AdminTab = 'products' | 'hero' | 'popup';
 
 const STATUS_OPTIONS: { value: ProductSaleStatus; label: string }[] = [
-  { value: 'BOTH', label: 'Dijual & Pre-Order (BUY + PRE-ORDER)' },
-  { value: 'ON_SALE', label: 'Sedang Dijual (BUY PRINT saja)' },
+  { value: 'BOTH', label: 'Ready & Pre-Order (ORDER NOW + PRE-ORDER)' },
+  { value: 'ON_SALE', label: 'Ready Stock (ORDER NOW saja)' },
   { value: 'PRE_ORDER', label: 'Pre-Order Saja (PRE-ORDER saja)' },
-  { value: 'SOLD_OUT', label: 'Habis / Sold Out (Nonaktif)' },
+  { value: 'SOLD_OUT', label: 'Habis / Sold Out (Arsip)' },
 ];
 
 const HERO_SLOT_DEFS: {
@@ -242,25 +248,22 @@ function createNewProduct(existingCount: number): PhotoWork {
   const nextNum = String(existingCount + 1).padStart(2, '0');
   const uniqueSuffix = Date.now().toString(36).slice(-4);
   return {
-    id: `edition-${nextNum}-${uniqueSuffix}`,
+    id: `article-${nextNum}-${uniqueSuffix}`,
     indexNumber: nextNum,
-    seriesLabel: `SERIES ${existingCount + 1}`,
-    seriesTitle: `NEW SERIES ${nextNum}`,
-    printTitle: `UNTITLED EDITION ${nextNum}`,
-    editionNumber: `EDITION 01 / 25`,
+    seriesLabel: `ARTICLE ${nextNum}`,
+    seriesTitle: `NEW ARTICLE ${nextNum}`,
+    printTitle: `UNTITLED GARMENT ${nextNum}`,
+    editionNumber: `ARTICLE ${nextNum}`,
     year: `©${new Date().getFullYear()}`,
-    location: 'London',
-    image: '/src/assets/images/photo_orange_hoodie_1796180045847.jpg',
-    alt: `Series ${existingCount + 1}: Archival street photograph`,
-    cameraSpecs: 'Leica M6 · 35mm Summicron · Kodak Portra 400',
-    paperStock:
-      'Signed & numbered Hahnemühle Photo Rag 308gsm archival pigment print.',
-    curatorialNote: 'Limited archival print ready for collection.',
-    status: 'ON_SALE',
-    sizes: [
-      { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
-      { label: '70×100', dimensionsCm: '70 × 100 cm', priceGbp: 380 },
-    ],
+    location: 'Pre-Order Based',
+    image: SERIES_WORKS[3]?.image || '/src/assets/images/edition_onsale_img0450.jpg',
+    alt: `Article ${nextNum}: Orteca Company lookbook apparel`,
+    cameraSpecs: "Cotton combed 24's · Plastisol screen print",
+    paperStock: 'Oversized garment silhouette crafted for everyday comfort.',
+    curatorialNote:
+      'Creativity has no limit. Pre-order release by Orteca Company.',
+    status: 'PRE_ORDER',
+    sizes: DEFAULT_GARMENT_SIZES.map((item) => ({ ...item })),
   };
 }
 
@@ -552,7 +555,12 @@ export function AdminPanel({
       ...work,
       sizes: [
         ...work.sizes,
-        { label: '90×120', dimensionsCm: '90 × 120 cm', priceGbp: 520 },
+        {
+          label: 'XXL',
+          dimensionsCm: 'Size Chart di Highlight IG @orteca.company',
+          priceGbp: 0,
+          priceIdr: 0,
+        },
       ],
     }));
   };
@@ -574,7 +582,7 @@ export function AdminPanel({
     activePromoCandidates.find((p) => p.id === draft.promoPopup.targetWorkId) ??
     activePromoCandidates[0];
   const previewMinPrice = previewWork
-    ? Math.min(...previewWork.sizes.map((s) => s.priceGbp))
+    ? getLowestPriceIdr(previewWork.sizes)
     : 0;
 
   return (
@@ -592,7 +600,7 @@ export function AdminPanel({
             </button>
             <div>
               <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#5C85C7] block">
-                FRANCESCO GIOIA ARCHIVE
+                ORTECA COMPANY ARCHIVE
               </span>
               <h1 className="text-[18px] font-light uppercase tracking-[0.4px] text-[#F5F5F5]">
                 PANEL ADMIN KATALOG &amp; PROMO
@@ -702,8 +710,10 @@ export function AdminPanel({
               <div className="flex flex-col gap-2">
                 {draft.products.map((product, index) => {
                   const isSelected = product.id === selectedProduct?.id;
-                  const minPrice = Math.min(
-                    ...product.sizes.map((s) => s.priceGbp)
+                  const minPrice = getLowestPriceIdr(product.sizes);
+                  const minPriceLabel = formatPriceIdr(
+                    minPrice,
+                    product.status === 'SOLD_OUT' ? 'ARCHIVE' : 'KONFIRMASI WA'
                   );
                   return (
                     <div
@@ -733,7 +743,8 @@ export function AdminPanel({
                             {product.printTitle}
                           </span>
                           <span className="font-mono text-[11px] text-[#A3A3A3]">
-                            MULAI £{minPrice} · {product.sizes.length} UKURAN
+                            {minPrice > 0 ? `MULAI ${minPriceLabel}` : minPriceLabel} ·{' '}
+                            {product.sizes.length} UKURAN
                           </span>
                         </div>
                       </button>
@@ -944,7 +955,7 @@ export function AdminPanel({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <TextField
-                    label="JUDUL CETAK (PRINT TITLE)"
+                    label="JUDUL PRODUK (ARTICLE TITLE)"
                     value={selectedProduct.printTitle}
                     onChange={(val) =>
                       updateProduct(selectedProduct.id, (w) => ({
@@ -954,7 +965,7 @@ export function AdminPanel({
                     }
                   />
                   <TextField
-                    label="NAMA SERI (SERIES TITLE)"
+                    label="NAMA ARTIKEL (TAB & GALERI)"
                     value={selectedProduct.seriesTitle}
                     onChange={(val) =>
                       updateProduct(selectedProduct.id, (w) => ({
@@ -974,7 +985,7 @@ export function AdminPanel({
                     }
                   />
                   <TextField
-                    label="LABEL SERI GALERI (CONTOH: SERIES 1)"
+                    label="LABEL ARTIKEL GALERI (CONTOH: ARTICLE 01)"
                     value={selectedProduct.seriesLabel}
                     onChange={(val) =>
                       updateProduct(selectedProduct.id, (w) => ({
@@ -984,7 +995,7 @@ export function AdminPanel({
                     }
                   />
                   <TextField
-                    label="NOMOR EDISI (CONTOH: EDITION 01 / 25)"
+                    label="BADGE KODE (CONTOH: ARTICLE 01 / 04)"
                     value={selectedProduct.editionNumber}
                     onChange={(val) =>
                       updateProduct(selectedProduct.id, (w) => ({
@@ -994,7 +1005,7 @@ export function AdminPanel({
                     }
                   />
                   <TextField
-                    label="TAHUN (CONTOH: ©2021)"
+                    label="TAHUN RILIS (CONTOH: ©2026)"
                     value={selectedProduct.year}
                     onChange={(val) =>
                       updateProduct(selectedProduct.id, (w) => ({
@@ -1004,7 +1015,7 @@ export function AdminPanel({
                     }
                   />
                   <TextField
-                    label="LOKASI FOTO"
+                    label="SILUET & WARNA"
                     value={selectedProduct.location}
                     onChange={(val) =>
                       updateProduct(selectedProduct.id, (w) => ({
@@ -1014,7 +1025,7 @@ export function AdminPanel({
                     }
                   />
                   <TextField
-                    label="SPESIFIKASI KAMERA"
+                    label="BAHAN & TEKNIK SABLON"
                     value={selectedProduct.cameraSpecs}
                     onChange={(val) =>
                       updateProduct(selectedProduct.id, (w) => ({
@@ -1025,7 +1036,7 @@ export function AdminPanel({
                   />
                   <div className="sm:col-span-2">
                     <TextField
-                      label="KETERANGAN KERTAS & CETAK"
+                      label="DESKRIPSI KAIN & DETAIL SINGKAT"
                       value={selectedProduct.paperStock}
                       onChange={(val) =>
                         updateProduct(selectedProduct.id, (w) => ({
@@ -1037,7 +1048,7 @@ export function AdminPanel({
                   </div>
                   <div className="sm:col-span-2">
                     <TextField
-                      label="CATATAN KURATORIAL (LIGHTBOX)"
+                      label="MAKNA ARTIKEL (LIGHTBOX)"
                       multiline
                       value={selectedProduct.curatorialNote}
                       onChange={(val) =>
@@ -1053,7 +1064,7 @@ export function AdminPanel({
                 <div className="border-t border-[#242424] pt-5 flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
-                      UKURAN CETAK &amp; HARGA (£ GBP)
+                      UKURAN KAOS &amp; HARGA (RP IDR, 0 = VIA WA)
                     </h3>
                     <button
                       type="button"
@@ -1066,72 +1077,77 @@ export function AdminPanel({
                   </div>
 
                   <div className="flex flex-col gap-2.5">
-                    {selectedProduct.sizes.map((sizeOpt, sIdx) => (
-                      <div
-                        key={sIdx}
-                        className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 border border-[#242424] bg-[#090909] p-3 items-end"
-                      >
-                        <div className="sm:col-span-4">
-                          <TextField
-                            label="LABEL TOMBOL"
-                            value={sizeOpt.label}
-                            onChange={(val) =>
-                              updateSizeRow(selectedProduct.id, sIdx, {
-                                label: val,
-                              })
-                            }
-                          />
+                    {selectedProduct.sizes.map((sizeOpt, sIdx) => {
+                      const priceIdrVal = getOptionPriceIdr(sizeOpt);
+                      return (
+                        <div
+                          key={sIdx}
+                          className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 border border-[#242424] bg-[#090909] p-3 items-end"
+                        >
+                          <div className="sm:col-span-3">
+                            <TextField
+                              label="UKURAN"
+                              value={sizeOpt.label}
+                              onChange={(val) =>
+                                updateSizeRow(selectedProduct.id, sIdx, {
+                                  label: val,
+                                })
+                              }
+                            />
+                          </div>
+                          <div className="sm:col-span-5">
+                            <TextField
+                              label="KETERANGAN SIZE CHART"
+                              value={sizeOpt.dimensionsCm}
+                              onChange={(val) =>
+                                updateSizeRow(selectedProduct.id, sIdx, {
+                                  dimensionsCm: val,
+                                })
+                              }
+                            />
+                          </div>
+                          <div className="sm:col-span-3 flex flex-col gap-1.5">
+                            <label
+                              htmlFor={`price-${selectedProduct.id}-${sIdx}`}
+                              className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#B8B8B8]"
+                            >
+                              HARGA (RP)
+                            </label>
+                            <input
+                              id={`price-${selectedProduct.id}-${sIdx}`}
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={priceIdrVal}
+                              onChange={(e) => {
+                                const parsed = Number(e.target.value);
+                                const safeIdr = Number.isFinite(parsed)
+                                  ? Math.max(0, Math.round(parsed))
+                                  : 0;
+                                updateSizeRow(selectedProduct.id, sIdx, {
+                                  priceIdr: safeIdr,
+                                  priceGbp: safeIdr,
+                                });
+                              }}
+                              className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 font-mono text-[13px] tabular-nums text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
+                            />
+                          </div>
+                          <div className="sm:col-span-1 flex justify-end">
+                            <button
+                              type="button"
+                              disabled={selectedProduct.sizes.length <= 1}
+                              onClick={() =>
+                                removeSizeRow(selectedProduct.id, sIdx)
+                              }
+                              aria-label="Hapus ukuran harga"
+                              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center border border-[#242424] text-[#A3A3A3] hover:text-[#FFB4AB] hover:border-[#234B8A] disabled:opacity-30"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
-                        <div className="sm:col-span-4">
-                          <TextField
-                            label="DIMENSI LENGKAP"
-                            value={sizeOpt.dimensionsCm}
-                            onChange={(val) =>
-                              updateSizeRow(selectedProduct.id, sIdx, {
-                                dimensionsCm: val,
-                              })
-                            }
-                          />
-                        </div>
-                        <div className="sm:col-span-3 flex flex-col gap-1.5">
-                          <label
-                            htmlFor={`price-${selectedProduct.id}-${sIdx}`}
-                            className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#B8B8B8]"
-                          >
-                            HARGA (£)
-                          </label>
-                          <input
-                            id={`price-${selectedProduct.id}-${sIdx}`}
-                            type="number"
-                            min={0}
-                            step={1}
-                            value={sizeOpt.priceGbp}
-                            onChange={(e) => {
-                              const nextPrice = Number(e.target.value);
-                              updateSizeRow(selectedProduct.id, sIdx, {
-                                priceGbp: Number.isFinite(nextPrice)
-                                  ? Math.max(0, nextPrice)
-                                  : 0,
-                              });
-                            }}
-                            className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 font-mono text-[13px] tabular-nums text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
-                          />
-                        </div>
-                        <div className="sm:col-span-1 flex justify-end">
-                          <button
-                            type="button"
-                            disabled={selectedProduct.sizes.length <= 1}
-                            onClick={() =>
-                              removeSizeRow(selectedProduct.id, sIdx)
-                            }
-                            aria-label="Hapus ukuran harga"
-                            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center border border-[#242424] text-[#A3A3A3] hover:text-[#FFB4AB] hover:border-[#234B8A] disabled:opacity-30"
-                          >
-                            <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -1350,10 +1366,18 @@ export function AdminPanel({
 
               <div className="border-t border-[#242424] pt-5 flex flex-col gap-4">
                 <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
-                  PENGATURAN CHECKOUT &amp; RESET
+                  PENGATURAN CHECKOUT WHATSAPP &amp; RESET
                 </h3>
                 <TextField
-                  label="EMAIL PENERIMA PESANAN COLLECTOR BAG"
+                  label="NOMOR WHATSAPP ADMIN (FORMAT: 6285134482878)"
+                  value={draft.whatsappNumber}
+                  onChange={(val) =>
+                    updateDraft((prev) => ({ ...prev, whatsappNumber: val }))
+                  }
+                  placeholder={DEFAULT_WHATSAPP_NUMBER}
+                />
+                <TextField
+                  label="EMAIL CATATAN TOKO (OPSIONAL)"
                   value={draft.orderEmail}
                   onChange={(val) =>
                     updateDraft((prev) => ({ ...prev, orderEmail: val }))
@@ -1424,10 +1448,12 @@ export function AdminPanel({
                       </p>
                       <div className="flex items-center justify-between pt-1">
                         <span className="font-mono text-[12px] text-[#F5F5F5]">
-                          FROM £{previewMinPrice}
+                          {previewMinPrice > 0
+                            ? `FROM ${formatPriceIdr(previewMinPrice)}`
+                            : 'PRE-ORDER VIA WA'}
                         </span>
                         <span className="font-mono text-[10px] uppercase text-[#5C85C7] underline underline-offset-4">
-                          {draft.promoPopup.ctaLabel || 'VIEW EDITION'}
+                          {draft.promoPopup.ctaLabel || 'VIEW ARTICLE'}
                         </span>
                       </div>
                     </div>

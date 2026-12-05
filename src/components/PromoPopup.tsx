@@ -1,5 +1,10 @@
 import { X } from 'lucide-react';
-import { PhotoWork, PromoPopupConfig } from '../data/portfolio';
+import {
+  PhotoWork,
+  PromoPopupConfig,
+  formatPriceIdr,
+  getLowestPriceIdr,
+} from '../data/portfolio';
 import { EditorialImage } from './EditorialImage';
 
 interface PromoPopupProps {
@@ -34,9 +39,9 @@ export function PromoPopup({
     activeProducts.find((item) => item.id === config.targetWorkId) ??
     activeProducts[0];
 
-  const lowestPrice = Math.min(
-    ...targetWork.sizes.map((size) => size.priceGbp)
-  );
+  const lowestPrice = getLowestPriceIdr(targetWork.sizes);
+  const priceLabel =
+    lowestPrice > 0 ? `FROM ${formatPriceIdr(lowestPrice)}` : 'PRE-ORDER VIA WA';
   const positionClass =
     config.position === 'bottom-left'
       ? 'left-4 sm:left-6'
@@ -45,10 +50,10 @@ export function PromoPopup({
   return (
     <aside
       aria-label="Notifikasi edisi dan pre-order"
-      className={`promo-popup-enter fixed bottom-4 sm:bottom-6 ${positionClass} z-40 w-[336px] max-w-[calc(100vw-2rem)] bg-[#0F0F0F] border border-[#2A2A2A] border-t-2 border-t-[#234B8A] text-[#F5F5F5] shadow-[0_16px_40px_rgba(0,0,0,0.65)]`}
+      className={`promo-popup-enter fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-3 sm:inset-x-auto sm:bottom-6 ${positionClass} z-40 sm:w-[336px] sm:max-w-[calc(100vw-2rem)] bg-[#0F0F0F] border border-[#2A2A2A] border-t-2 border-t-[#234B8A] text-[#F5F5F5] shadow-[0_16px_40px_rgba(0,0,0,0.65)] flex items-center sm:block`}
     >
-      <div className="flex items-center justify-between border-b border-[#242424] pl-3.5 pr-1">
-        <span className="font-mono text-[10px] leading-[14px] tracking-[0.5px] uppercase text-[#5C85C7] truncate py-2">
+      <div className="order-2 sm:order-none shrink-0 flex items-center justify-between sm:border-b sm:border-[#242424] sm:pl-3.5 pr-1">
+        <span className="hidden sm:block font-mono text-[10px] leading-[14px] tracking-[0.5px] uppercase text-[#5C85C7] truncate py-2">
           {getStatusBadgeLabel(targetWork, config.badgeText)}
         </span>
         <button
@@ -64,30 +69,30 @@ export function PromoPopup({
       <button
         type="button"
         onClick={() => onNavigateToEdition(targetWork)}
-        className="w-full p-3.5 flex items-center gap-3.5 text-left hover:bg-[#161616] transition-colors duration-200 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
+        className="order-1 sm:order-none flex-1 min-w-0 w-full p-2.5 sm:p-3.5 flex items-center gap-3 sm:gap-3.5 text-left hover:bg-[#161616] transition-colors duration-200 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
       >
         <EditorialImage
           src={targetWork.image}
           alt={targetWork.alt}
           fallbackTitle={targetWork.printTitle}
-          className="w-16 h-20 object-cover shrink-0 border border-[#242424]"
+          className="w-11 h-14 sm:w-16 sm:h-20 object-cover shrink-0 border border-[#242424]"
         />
-        <div className="min-w-0 flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[10px] leading-[14px] tracking-[0.4px] uppercase text-[#B8B8B8]">
+        <div className="min-w-0 flex-1 flex flex-col gap-0.5 sm:gap-1">
+          <span className="font-mono text-[10px] leading-[14px] tracking-[0.4px] uppercase text-[#B8B8B8] truncate">
             {targetWork.indexNumber} {targetWork.seriesTitle}
           </span>
-          <span className="text-[13px] leading-[17px] tracking-[0.4px] uppercase text-[#F5F5F5] truncate">
+          <span className="text-[12px] sm:text-[13px] leading-[16px] sm:leading-[17px] tracking-[0.4px] uppercase text-[#F5F5F5] truncate">
             {targetWork.printTitle}
           </span>
-          <p className="text-[12px] leading-[16px] text-[#C4C4C4] line-clamp-2">
+          <p className="hidden sm:block text-[12px] leading-[16px] text-[#C4C4C4] line-clamp-2">
             {config.headline}
           </p>
-          <div className="flex items-center justify-between gap-2 pt-1.5">
-            <span className="font-mono text-[12px] tabular-nums text-[#F5F5F5]">
-              FROM £{lowestPrice}
+          <div className="flex items-center justify-between gap-2 pt-0.5 sm:pt-1.5">
+            <span className="font-mono text-[11px] sm:text-[12px] tabular-nums text-[#F5F5F5]">
+              {priceLabel}
             </span>
-            <span className="font-mono text-[10px] tracking-[0.5px] uppercase text-[#5C85C7] underline underline-offset-4">
-              {config.ctaLabel || 'VIEW EDITION'}
+            <span className="font-mono text-[10px] tracking-[0.5px] uppercase text-[#5C85C7] underline underline-offset-4 whitespace-nowrap">
+              {config.ctaLabel || 'VIEW ARTICLE'}
             </span>
           </div>
         </div>

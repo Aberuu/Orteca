@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_EDITION_CROP, PhotoWork, PrintSizeOption } from '../data/portfolio';
+import {
+  DEFAULT_EDITION_CROP,
+  PhotoWork,
+  PrintSizeOption,
+  formatPriceIdr,
+  getOptionPriceIdr,
+} from '../data/portfolio';
 import { getCropImageStyle, getCropTransformStyle } from '../lib/imageCrop';
 import { EditorialImage } from './EditorialImage';
 
@@ -30,11 +36,11 @@ export function OnSaleSection({
     return (
       <section
         id="edition"
-        aria-label="Archival print edition showcase"
+        aria-label="Orteca article release showcase"
         className="relative min-h-[60vh] bg-[#090909] text-[#F5F5F5] border-t border-[#242424] flex flex-col items-center justify-center px-6 py-16 text-center"
       >
         <p className="font-mono text-[12px] uppercase tracking-[0.4px] text-[#A3A3A3]">
-          Belum ada produk edisi yang ditampilkan. Tambahkan produk di Panel Admin.
+          Belum ada artikel yang ditampilkan. Tambahkan artikel di Panel Admin.
         </p>
       </section>
     );
@@ -45,6 +51,11 @@ export function OnSaleSection({
     Math.max(0, selectedWork.sizes.length - 1)
   );
   const currentSize = selectedWork.sizes[safeIndex] ?? selectedWork.sizes[0];
+  const currentPriceIdr = getOptionPriceIdr(currentSize);
+  const priceDisplay = formatPriceIdr(
+    currentPriceIdr,
+    selectedWork.status === 'SOLD_OUT' ? 'ARCHIVE' : 'VIA WA ADMIN'
+  );
   const showBuy =
     selectedWork.status === 'BOTH' || selectedWork.status === 'ON_SALE';
   const showPreOrder =
@@ -53,8 +64,8 @@ export function OnSaleSection({
   return (
     <section
       id="edition"
-      aria-label="Archival print edition showcase"
-      className="relative min-h-screen bg-[#090909] text-[#F5F5F5] overflow-hidden border-t border-[#242424]"
+      aria-label="Orteca article release showcase"
+      className="relative min-h-[100svh] lg:min-h-screen bg-[#090909] text-[#F5F5F5] overflow-hidden border-t border-[#242424]"
     >
       <div className="absolute inset-0 bg-[#050505]">
         {works.map((work) => {
@@ -87,16 +98,16 @@ export function OnSaleSection({
         />
       </div>
 
-      <div className="relative z-10 min-h-screen flex flex-col justify-between px-4 sm:px-8 py-6 max-w-screen-xl mx-auto">
-        <header className="flex flex-wrap items-center justify-between gap-4 w-full">
+      <div className="relative z-10 min-h-[100svh] lg:min-h-screen flex flex-col justify-between px-4 sm:px-8 py-5 sm:py-6 max-w-screen-xl mx-auto">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 w-full">
           <span className="text-[12px] leading-[16px] tracking-[0.8px] uppercase text-[#F5F5F5] whitespace-nowrap shrink-0">
-            FRANCESCO GIOIA
+            ORTECA COMPANY
           </span>
 
           <div
             role="tablist"
-            aria-label="Select archival print edition"
-            className="hidden md:flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
+            aria-label="Select Orteca article"
+            className="order-3 w-full md:order-none md:w-auto flex items-center md:justify-center gap-4 md:gap-x-5 md:gap-y-2 overflow-x-auto no-scrollbar border-t border-[#F5F5F5]/15 md:border-0 pt-2 md:pt-0"
           >
             {works.map((work) => {
               const isActive = work.id === selectedWork.id;
@@ -126,66 +137,72 @@ export function OnSaleSection({
 
         <section
           aria-label="Product purchase"
-          className="w-full flex flex-col lg:flex-row lg:items-end justify-between gap-6 pt-12"
+          className="w-full flex flex-col lg:flex-row lg:items-end justify-between gap-5 sm:gap-6 pt-8 sm:pt-12 pb-2"
         >
           <div key={selectedWork.id} className="edition-text-fade flex flex-col gap-1.5 max-w-xl">
             <span className="text-[11px] leading-[14px] tracking-[0.6px] uppercase text-[#F5F5F5]">
-              LIMITED ARCHIVAL PRINT &middot; {selectedWork.year}
+              {selectedWork.seriesLabel} &middot; {selectedWork.year}
             </span>
             <h2 className="headline-lg-type text-[#F5F5F5]">
               {selectedWork.printTitle}
             </h2>
-            <p className="text-[14px] leading-[20px] tracking-[0.2px] text-[#C4C4C4]">
+            <p className="text-[13px] sm:text-[14px] leading-[20px] tracking-[0.2px] text-[#C4C4C4]">
               {selectedWork.paperStock}
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-            <div className="flex flex-col gap-1 pr-2">
-              <span className="text-[11px] leading-[14px] tracking-[0.6px] uppercase text-[#C4C4C4]">
-                EDITION PRICE
-              </span>
-              <span
-                id="product-price"
-                className="font-mono text-[24px] leading-[28px] tracking-[-0.5px] tabular-nums text-[#F5F5F5]"
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 w-full lg:w-auto">
+            <div className="flex flex-wrap items-end justify-between sm:justify-start gap-4">
+              <div className="flex flex-col gap-1 pr-2">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] uppercase text-[#C4C4C4]">
+                  {currentPriceIdr > 0
+                    ? 'EDITION PRICE'
+                    : selectedWork.status === 'SOLD_OUT'
+                      ? 'ARCHIVE STATUS'
+                      : 'PRE-ORDER STATUS'}
+                </span>
+                <span
+                  id="product-price"
+                  className="font-mono text-[20px] sm:text-[24px] leading-[28px] tracking-[-0.4px] tabular-nums text-[#F5F5F5] whitespace-nowrap"
+                >
+                  {priceDisplay}
+                </span>
+              </div>
+
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Garment size"
               >
-                £{currentSize.priceGbp}
-              </span>
+                {selectedWork.sizes.map((sizeOption, idx) => {
+                  const isSelected = idx === safeIndex;
+                  return (
+                    <button
+                      key={`${sizeOption.label}-${idx}`}
+                      type="button"
+                      onClick={() => setSelectedSizeIndex(idx)}
+                      aria-pressed={isSelected}
+                      className={`min-h-[44px] min-w-[44px] px-3 py-2 border font-mono text-[11px] leading-[14px] tracking-[0.4px] tabular-nums uppercase transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5] ${
+                        isSelected
+                          ? 'border-[#F5F5F5] bg-[#F5F5F5] text-[#090909]'
+                          : 'border-[#3A3A3A] text-[#F5F5F5] bg-[#090909]/80 hover:border-[#F5F5F5]'
+                      }`}
+                    >
+                      {sizeOption.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div
-              className="flex items-center gap-2"
-              role="group"
-              aria-label="Print size"
-            >
-              {selectedWork.sizes.map((sizeOption, idx) => {
-                const isSelected = idx === safeIndex;
-                return (
-                  <button
-                    key={`${sizeOption.label}-${idx}`}
-                    type="button"
-                    onClick={() => setSelectedSizeIndex(idx)}
-                    aria-pressed={isSelected}
-                    className={`min-h-[44px] min-w-[44px] px-3 py-2 border font-mono text-[11px] leading-[14px] tracking-[0.4px] tabular-nums uppercase transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5] ${
-                      isSelected
-                        ? 'border-[#F5F5F5] bg-[#F5F5F5] text-[#090909]'
-                        : 'border-[#3A3A3A] text-[#F5F5F5] bg-[#090909]/80 hover:border-[#F5F5F5]'
-                    }`}
-                  >
-                    {sizeOption.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-2">
+            <div className="w-full sm:w-auto flex items-center gap-2">
               {showBuy && (
                 <button
                   type="button"
                   onClick={() => onAddToBag(selectedWork, currentSize, 'PURCHASE')}
-                  className="min-h-[44px] inline-flex items-center justify-center bg-[#F5F5F5] text-[#090909] px-6 py-2.5 text-[12px] leading-[16px] tracking-[0.8px] uppercase hover:bg-[#D4D4D4] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
+                  className="flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center bg-[#F5F5F5] text-[#090909] px-5 sm:px-6 py-2.5 text-[12px] leading-[16px] tracking-[0.8px] uppercase hover:bg-[#D4D4D4] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
                 >
-                  BUY PRINT
+                  ORDER NOW
                 </button>
               )}
 
@@ -195,14 +212,14 @@ export function OnSaleSection({
                   onClick={() =>
                     onAddToBag(selectedWork, currentSize, 'PRE-ORDER')
                   }
-                  className="min-h-[44px] inline-flex items-center justify-center border border-[#F5F5F5] bg-transparent text-[#F5F5F5] px-6 py-2.5 text-[12px] leading-[16px] tracking-[0.8px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
+                  className="flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center border border-[#F5F5F5] bg-transparent text-[#F5F5F5] px-5 sm:px-6 py-2.5 text-[12px] leading-[16px] tracking-[0.8px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
                 >
                   PRE-ORDER
                 </button>
               )}
 
               {selectedWork.status === 'SOLD_OUT' && (
-                <span className="min-h-[44px] inline-flex items-center justify-center border border-[#3A3A3A] bg-[#090909]/80 text-[#A3A3A3] px-6 py-2.5 font-mono text-[11px] leading-[16px] tracking-[0.8px] uppercase whitespace-nowrap shrink-0">
+                <span className="flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center border border-[#3A3A3A] bg-[#090909]/80 text-[#A3A3A3] px-6 py-2.5 font-mono text-[11px] leading-[16px] tracking-[0.8px] uppercase whitespace-nowrap shrink-0">
                   EDITION SOLD OUT
                 </span>
               )}

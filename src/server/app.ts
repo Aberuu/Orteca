@@ -9,6 +9,7 @@ import {
   DEFAULT_EDITION_CROP,
   DEFAULT_GALLERY_CROP,
   DEFAULT_HERO_CROP,
+  DEFAULT_WHATSAPP_NUMBER,
   DEFAULT_STORE_DATA,
   HeroMediaConfig,
   PhotoWork,
@@ -16,6 +17,9 @@ import {
   ProductSaleStatus,
   PromoPopupConfig,
   StoreData,
+  getOptionPriceIdr,
+  migrateLegacyStoreData,
+  normalizeWhatsappNumber,
 } from '../data/portfolio.js';
 import { clampCrop } from '../lib/imageCrop.js';
 
@@ -171,24 +175,34 @@ function sanitizeText(value: unknown, fallback: string, maxLen = 400): string {
 
 function normalizeSizes(input: unknown): PrintSizeOption[] {
   if (!Array.isArray(input) || input.length === 0) {
-    return [{ label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 }];
+    return DEFAULT_STORE_DATA.products[0].sizes.map((item) => ({ ...item }));
   }
   const normalized: PrintSizeOption[] = [];
   for (const raw of input) {
     if (!raw || typeof raw !== 'object') continue;
     const item = raw as Partial<PrintSizeOption>;
-    const price = Number(item.priceGbp);
-    const label = sanitizeText(item.label, '50×70', 40);
-    const dimensionsCm = sanitizeText(item.dimensionsCm, label, 80);
+    const rawGbp = Number(item.priceGbp);
+    const priceIdr = getOptionPriceIdr({
+      label: sanitizeText(item.label, 'M', 40),
+      priceIdr: item.priceIdr,
+      priceGbp: Number.isFinite(rawGbp) && rawGbp >= 0 ? Math.round(rawGbp) : 0,
+    });
+    const label = sanitizeText(item.label, 'M', 40);
+    const dimensionsCm = sanitizeText(
+      item.dimensionsCm,
+      'Size Chart di Highlight IG @orteca.company',
+      80
+    );
     normalized.push({
       label,
       dimensionsCm,
-      priceGbp: Number.isFinite(price) && price >= 0 ? Math.round(price) : 0,
+      priceGbp: priceIdr,
+      priceIdr,
     });
   }
   return normalized.length > 0
     ? normalized
-    : [{ label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 }];
+    : DEFAULT_STORE_DATA.products[0].sizes.map((item) => ({ ...item }));
 }
 
 function normalizeStoreData(input: unknown): StoreData {
@@ -220,18 +234,18 @@ function normalizeStoreData(input: unknown): StoreData {
             indexNumber: indexStr,
             seriesLabel: sanitizeText(
               item.seriesLabel,
-              `SERIES ${idx + 1}`,
+              `ARTICLE ${String(idx + 1).padStart(2, '0')}`,
               60
             ),
-            seriesTitle: sanitizeText(item.seriesTitle, 'UNTITLED SERIES', 100),
-            printTitle: sanitizeText(item.printTitle, 'UNTITLED PRINT', 120),
+            seriesTitle: sanitizeText(item.seriesTitle, 'UNTITLED ARTICLE', 100),
+            printTitle: sanitizeText(item.printTitle, 'UNTITLED GARMENT', 120),
             editionNumber: sanitizeText(
               item.editionNumber,
-              'EDITION 01 / 25',
+              `ARTICLE ${String(idx + 1).padStart(2, '0')}`,
               60
             ),
-            year: sanitizeText(item.year, '©2021', 20),
-            location: sanitizeText(item.location, 'London', 120),
+            year: sanitizeText(item.year, '©2026', 20),
+            location: sanitizeText(item.location, 'Pre-Order Based', 120),
             image: sanitizeText(
               item.image,
               defaults.products[0].image,
@@ -240,22 +254,22 @@ function normalizeStoreData(input: unknown): StoreData {
             ...(galleryImage ? { galleryImage } : {}),
             alt: sanitizeText(
               item.alt,
-              `${sanitizeText(item.printTitle, 'Archival street photograph', 100)}`,
+              `${sanitizeText(item.printTitle, 'Orteca apparel lookbook', 100)}`,
               240
             ),
             cameraSpecs: sanitizeText(
               item.cameraSpecs,
-              '35mm Rangefinder Film',
+              "Cotton combed 24's · Plastisol screen print",
               160
             ),
             paperStock: sanitizeText(
               item.paperStock,
-              'Signed & numbered Hahnemühle Photo Rag 308gsm archival pigment print.',
+              'Produced on pre-order batches by Orteca Company.',
               240
             ),
             curatorialNote: sanitizeText(
               item.curatorialNote,
-              'Limited archival edition from the London collection.',
+              'Creativity has no limit. Pre-order release by Orteca Company.',
               600
             ),
             status,
@@ -354,8 +368,19 @@ function normalizeStoreData(input: unknown): StoreData {
   };
 
   const orderEmail = sanitizeText(raw.orderEmail, defaults.orderEmail, 160);
+  const whatsappNumber = normalizeWhatsappNumber(
+    typeof raw.whatsappNumber === 'string' && raw.whatsappNumber.trim()
+      ? raw.whatsappNumber
+      : DEFAULT_WHATSAPP_NUMBER
+  );
 
-  return { products, heroMedia, promoPopup, orderEmail };
+  return migrateLegacyStoreData({
+    products,
+    heroMedia,
+    promoPopup,
+    orderEmail,
+    whatsappNumber,
+  });
 }
 
 function readLocalStoreFile(): StoreData {

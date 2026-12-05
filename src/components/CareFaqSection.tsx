@@ -46,7 +46,7 @@ export function CareFaqSection() {
       ref={sectionRef}
       id="faq"
       aria-label="Product care and order information"
-      className="bg-[#090909] text-[#F5F5F5] border-t border-[#242424] py-16 sm:py-24 overflow-hidden"
+      className="bg-[#090909] text-[#F5F5F5] border-t border-[#242424] py-12 sm:py-24 overflow-hidden"
     >
       <div
         role="tablist"
@@ -115,27 +115,27 @@ export function CareFaqSection() {
                 aria-expanded={isOpen}
                 aria-controls={contentId}
                 onClick={() => setOpenItemId(isOpen ? null : item.id)}
-                className={`group w-full min-h-[60px] sm:min-h-[68px] text-[#F5F5F5] hover:bg-[#F5F5F5] hover:text-[#090909] focus-visible:bg-[#F5F5F5] focus-visible:text-[#090909] transition-colors duration-75 focus-visible:outline-none ${
+                className={`group w-full min-h-[60px] sm:min-h-[68px] text-[#F5F5F5] hover:bg-[#F5F5F5] hover:text-[#090909] active:bg-[#F5F5F5] active:text-[#090909] focus-visible:bg-[#F5F5F5] focus-visible:text-[#090909] transition-colors duration-75 focus-visible:outline-none ${
                   isOpen ? 'bg-[#141414]' : 'bg-[#090909]'
                 }`}
               >
                 <div className="max-w-screen-xl mx-auto px-4 sm:px-8 py-4 sm:py-5 flex items-center justify-between gap-4 text-left">
                   <div className="flex items-baseline gap-4 sm:gap-8 min-w-0">
-                    <span className="font-mono text-[11px] sm:text-[12px] tracking-[0.5px] tabular-nums text-[#B8B8B8] group-hover:text-[#090909] group-focus-visible:text-[#090909] shrink-0">
+                    <span className="font-mono text-[11px] sm:text-[12px] tracking-[0.5px] tabular-nums text-[#B8B8B8] group-hover:text-[#090909] group-active:text-[#090909] group-focus-visible:text-[#090909] shrink-0">
                       {item.indexNumber}
                     </span>
-                    <span className="text-[12px] sm:text-[14px] leading-[1.35] tracking-[0.8px] uppercase text-[#F5F5F5] group-hover:text-[#090909] group-focus-visible:text-[#090909]">
+                    <span className="text-[12px] sm:text-[14px] leading-[1.35] tracking-[0.8px] uppercase text-[#F5F5F5] group-hover:text-[#090909] group-active:text-[#090909] group-focus-visible:text-[#090909]">
                       {item.title}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-3 sm:gap-6 shrink-0">
-                    <span className="font-mono text-[11px] sm:text-[12px] tracking-[0.5px] uppercase text-[#B8B8B8] group-hover:text-[#090909] group-focus-visible:text-[#090909] tabular-nums">
+                    <span className="font-mono text-[11px] sm:text-[12px] tracking-[0.5px] uppercase text-[#B8B8B8] group-hover:text-[#090909] group-active:text-[#090909] group-focus-visible:text-[#090909] tabular-nums">
                       {item.tag}
                     </span>
                     <span
                       aria-hidden="true"
-                      className="text-[#A3A3A3] group-hover:text-[#090909] group-focus-visible:text-[#090909]"
+                      className="text-[#A3A3A3] group-hover:text-[#090909] group-active:text-[#090909] group-focus-visible:text-[#090909]"
                     >
                       {isOpen ? (
                         <Minus className="w-3.5 h-3.5" />

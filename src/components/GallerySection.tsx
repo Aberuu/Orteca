@@ -22,18 +22,18 @@ export function GallerySection({ works, onInspectWork }: GallerySectionProps) {
   return (
     <section
       id="gallery"
-      aria-label="Photography series gallery"
-      className="relative min-h-screen bg-[#090909] text-[#F5F5F5] overflow-hidden border-t border-[#242424]"
+      aria-label="Orteca lookbook archive gallery"
+      className="relative lg:min-h-screen bg-[#090909] text-[#F5F5F5] overflow-hidden border-t border-[#242424]"
     >
       {works.length === 0 ? (
         <div className="min-h-[60vh] flex items-center justify-center px-6 py-16 text-center">
           <p className="font-mono text-[12px] uppercase tracking-[0.4px] text-[#A3A3A3]">
-            Belum ada seri foto di galeri.
+            Belum ada artikel di galeri.
           </p>
         </div>
       ) : (
         <div
-          className={`relative min-h-screen grid grid-cols-1 sm:grid-cols-2 ${desktopCols} gap-1 bg-[#050505]`}
+          className={`relative lg:min-h-screen grid grid-cols-1 sm:grid-cols-2 ${desktopCols} gap-1 bg-[#050505]`}
         >
           {works.map((work) => (
             <button
@@ -41,7 +41,7 @@ export function GallerySection({ works, onInspectWork }: GallerySectionProps) {
               type="button"
               onClick={() => onInspectWork(work)}
               aria-label={`Open ${work.seriesLabel}: ${work.seriesTitle}`}
-              className="relative min-h-[50vh] lg:min-h-screen overflow-hidden group text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5C85C7] focus-visible:-outline-offset-2"
+              className="relative aspect-[3/4] w-full lg:aspect-auto lg:min-h-screen overflow-hidden group text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5C85C7] focus-visible:-outline-offset-2"
             >
               <div
                 className="absolute inset-0 w-full h-full"
@@ -59,7 +59,7 @@ export function GallerySection({ works, onInspectWork }: GallerySectionProps) {
               aria-hidden="true"
               className="absolute inset-0 bg-[linear-gradient(to_top,rgba(5,5,5,0.95)_0%,rgba(5,5,5,0.68)_22%,rgba(5,5,5,0.12)_50%,transparent_100%)] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-80 group-focus-visible:opacity-80"
             />
-            <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between gap-2 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5 group-focus-visible:-translate-y-0.5">
+            <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 flex items-end justify-between gap-2 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5 group-focus-visible:-translate-y-0.5">
               <div className="flex flex-col gap-1">
                 <span
                   aria-hidden="true"

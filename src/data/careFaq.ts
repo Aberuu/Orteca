@@ -24,10 +24,10 @@ export const CARE_FAQ_CATEGORIES: CareFaqCategory[] = [
       {
         id: 'care-fabric',
         indexNumber: '01',
-        title: 'HEAVYWEIGHT COTTON 240GSM',
+        title: 'COMBED 24S & ENZYME WASH',
         tag: 'FABRIC',
         answer:
-          'Seluruh kaus memakai katun combed heavyweight 240gsm yang padat, sejuk dipakai, dan menjaga siluet boxy tetap rapi setelah berkali-kali dicuci.',
+          'Koleksi Orteca menggunakan Cotton combed 24s (Stargazer) dan Cotton enzyme wash 24s (Childhood Becomes Survival) yang lembut, sejuk dipakai harian, serta berpermukaan lebih halus.',
       },
       {
         id: 'care-washing',
@@ -62,12 +62,12 @@ export const CARE_FAQ_CATEGORIES: CareFaqCategory[] = [
           'Setrika dengan suhu rendah dari bagian dalam kaus dan jangan pernah menekan pelat setrika panas secara langsung di atas permukaan sablon.',
       },
       {
-        id: 'care-edition',
+        id: 'care-sizing',
         indexNumber: '06',
-        title: 'ARCHIVAL PRINT STORAGE',
-        tag: 'EDITION',
+        title: 'SIZE CHART & FIT GUIDE',
+        tag: 'SIZING',
         answer:
-          'Cetakan edisi terbatas diproduksi di kertas Hahnemuhle Photo Rag 308gsm. Simpan jauh dari kelembapan tinggi dan sinar matahari langsung sebelum dibingkai.',
+          'Artikel tersedia dalam ukuran S, M, L, dan XL dengan siluet oversized/boxy khas Orteca. Detail dimensi centimeter tersedia di Highlight "Size Chart" Instagram @orteca.company atau via WhatsApp Admin.',
       },
     ],
   },
@@ -104,10 +104,10 @@ export const CARE_FAQ_CATEGORIES: CareFaqCategory[] = [
       {
         id: 'ship-checkout',
         indexNumber: '04',
-        title: 'ORDER CONFIRMATION & BAG',
+        title: 'ORDER CONFIRMATION & WHATSAPP',
         tag: 'CHECKOUT',
         answer:
-          'Pilih edisi dan ukuran dari etalase untuk masuk ke Bag. Ringkasan pesanan dapat langsung dikonfirmasi melalui formulir pemesanan di sisi kanan layar.',
+          'Pilih artikel dan ukuran dari etalase untuk masuk ke Bag, lalu kirim ringkasan pesanan langsung ke WhatsApp Admin (+62 851-3448-2878) atau salin detail order untuk konfirmasi.',
       },
       {
         id: 'ship-exchange',

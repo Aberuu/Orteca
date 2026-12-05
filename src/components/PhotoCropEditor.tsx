@@ -17,7 +17,11 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
-import { PhotoWork } from '../data/portfolio';
+import {
+  PhotoWork,
+  formatPriceIdr,
+  getOptionPriceIdr,
+} from '../data/portfolio';
 import {
   CROP_MAX_ZOOM,
   CROP_MIN_ZOOM,
@@ -428,13 +432,13 @@ export function PhotoCropEditor({
                 className="pointer-events-none absolute inset-x-0 top-0 z-[12] px-4 sm:px-6 pt-4 flex items-center justify-between gap-3"
               >
                 <span className="font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.8px] text-[#E5E5E5] hidden sm:inline">
-                  FRANCESCO GIOIA
+                  ORTECA COMPANY
                 </span>
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3 mx-auto sm:mx-0">
                   {editionTabs.map((item, idx) => {
                     const isCurrent = product ? item.id === product.id : idx === 0;
                     const labelText =
-                      item.seriesTitle || item.printTitle || `SERIES ${idx + 1}`;
+                      item.seriesTitle || item.printTitle || `ARTICLE ${idx + 1}`;
                     return (
                       <span
                         key={item.id}
@@ -450,7 +454,7 @@ export function PhotoCropEditor({
                   })}
                 </div>
                 <span className="font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.4px] text-[#E5E5E5] hidden md:inline">
-                  {product?.editionNumber || 'EDITION 01 / 25'}
+                  {product?.editionNumber || 'ARTICLE 01 / 04'}
                 </span>
               </div>
 
@@ -460,29 +464,36 @@ export function PhotoCropEditor({
               >
                 <div className="min-w-0 sm:max-w-[46%]">
                   <p className="font-mono text-[9px] uppercase tracking-[0.6px] text-[#E5E5E5]">
-                    {`LIMITED ARCHIVAL PRINT \u00B7 ${product?.year || '2021'}`}
+                    {`${product?.seriesLabel || 'ARTICLE 01'} \u00B7 ${product?.year || '©2026'}`}
                   </p>
                   <p className="mt-1 text-[16px] sm:text-[20px] font-light leading-[1.05] tracking-[-0.02em] uppercase text-[#F5F5F5] truncate">
-                    {product?.printTitle || fallbackTitle || 'ARCHIVAL EDITION'}
+                    {product?.printTitle || fallbackTitle || 'ORTECA ARTICLE'}
                   </p>
                   <p className="mt-0.5 text-[10px] sm:text-[11px] text-[#C4C4C4] truncate">
                     {product?.paperStock ||
-                      'Signed archival Hahnemuhle Photo Rag 308gsm print.'}
+                      "Cotton combed 24's & Enzyme wash 24s."}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap sm:flex-nowrap items-end gap-1.5 shrink-0">
                   <div className="pr-1 shrink-0">
                     <p className="font-mono text-[8px] uppercase tracking-[0.5px] text-[#C4C4C4] whitespace-nowrap">
-                      EDITION PRICE
+                      {getOptionPriceIdr(product?.sizes?.[0]) > 0
+                        ? 'EDITION PRICE'
+                        : product?.status === 'SOLD_OUT'
+                          ? 'ARCHIVE'
+                          : 'PRE-ORDER'}
                     </p>
-                    <p className="font-mono text-[14px] sm:text-[16px] text-[#F5F5F5] whitespace-nowrap">
-                      {`£${product?.sizes?.[0]?.priceGbp ?? 240}`}
+                    <p className="font-mono text-[13px] sm:text-[15px] text-[#F5F5F5] whitespace-nowrap">
+                      {formatPriceIdr(
+                        getOptionPriceIdr(product?.sizes?.[0]),
+                        product?.status === 'SOLD_OUT' ? 'ARCHIVE' : 'VIA WA'
+                      )}
                     </p>
                   </div>
                   {(product?.sizes?.length
-                    ? product.sizes.slice(0, 2)
-                    : [{ label: '50x70' }, { label: '70x100' }]
+                    ? product.sizes.slice(0, 4)
+                    : [{ label: 'S' }, { label: 'M' }, { label: 'L' }, { label: 'XL' }]
                   ).map((sz, i) => (
                     <span
                       key={sz.label}
@@ -495,12 +506,15 @@ export function PhotoCropEditor({
                       {sz.label}
                     </span>
                   ))}
-                  <span className="px-2 py-1 bg-[#F5F5F5] text-[#090909] font-mono text-[8px] sm:text-[9px] font-medium uppercase tracking-[0.5px] whitespace-nowrap">
-                    BUY PRINT
-                  </span>
-                  <span className="px-2 py-1 border border-[#F5F5F5]/60 text-[#F5F5F5] font-mono text-[8px] sm:text-[9px] uppercase tracking-[0.5px] whitespace-nowrap">
-                    PRE-ORDER
-                  </span>
+                  {product?.status === 'SOLD_OUT' ? (
+                    <span className="px-2 py-1 border border-[#5A5A5A] text-[#C4C4C4] font-mono text-[8px] sm:text-[9px] uppercase tracking-[0.5px] whitespace-nowrap">
+                      SOLD OUT
+                    </span>
+                  ) : (
+                    <span className="px-2 py-1 bg-[#F5F5F5] text-[#090909] font-mono text-[8px] sm:text-[9px] font-medium uppercase tracking-[0.5px] whitespace-nowrap">
+                      {product?.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'ORDER NOW'}
+                    </span>
+                  )}
                 </div>
               </div>
             </>
@@ -640,9 +654,9 @@ export function PhotoCropEditor({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-0 bottom-3 z-[12] px-3 flex flex-col items-center uppercase font-light text-[20px] leading-[0.92] tracking-[-0.04em] text-[#F5F5F5]"
                 >
-                  <span className="self-start">HELLO, I&apos;M</span>
-                  <span>FRANCESCO</span>
-                  <span>GIOIA</span>
+                  <span className="self-start">CREATIVITY</span>
+                  <span>HAS NO</span>
+                  <span>LIMIT.</span>
                 </div>
               )}
             </>

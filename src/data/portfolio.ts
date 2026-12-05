@@ -13,6 +13,7 @@ export interface PrintSizeOption {
   label: string;
   dimensionsCm: string;
   priceGbp: number;
+  priceIdr?: number;
 }
 
 export interface PhotoWork {
@@ -65,6 +66,135 @@ export interface StoreData {
   heroMedia: HeroMediaConfig;
   promoPopup: PromoPopupConfig;
   orderEmail: string;
+  whatsappNumber: string;
+}
+
+export const DEFAULT_WHATSAPP_NUMBER = '6285134482878';
+export const DEFAULT_INSTAGRAM_URL = 'https://www.instagram.com/orteca.company/';
+export const DEFAULT_GALLERY_BLOG_URL = 'https://ortecagallery.blogspot.com/';
+
+export const DEFAULT_GARMENT_SIZES: PrintSizeOption[] = [
+  {
+    label: 'S',
+    dimensionsCm: 'Size Chart di Highlight IG @orteca.company',
+    priceGbp: 0,
+    priceIdr: 0,
+  },
+  {
+    label: 'M',
+    dimensionsCm: 'Size Chart di Highlight IG @orteca.company',
+    priceGbp: 0,
+    priceIdr: 0,
+  },
+  {
+    label: 'L',
+    dimensionsCm: 'Size Chart di Highlight IG @orteca.company',
+    priceGbp: 0,
+    priceIdr: 0,
+  },
+  {
+    label: 'XL',
+    dimensionsCm: 'Size Chart di Highlight IG @orteca.company',
+    priceGbp: 0,
+    priceIdr: 0,
+  },
+];
+
+function cloneGarmentSizes(): PrintSizeOption[] {
+  return DEFAULT_GARMENT_SIZES.map((item) => ({ ...item }));
+}
+
+function isLegacyPrintSizeList(sizes: PrintSizeOption[] | undefined): boolean {
+  if (!Array.isArray(sizes) || sizes.length === 0) return false;
+  return sizes.every((s) => {
+    const lbl = s.label.trim().toLowerCase();
+    const isLegacyLabel =
+      lbl === '50×70' ||
+      lbl === '70×100' ||
+      lbl === '90×120' ||
+      lbl === '50x70' ||
+      lbl === '70x100' ||
+      lbl === '90x120';
+    const effectivePrice = getOptionPriceIdr(s);
+    return (
+      isLegacyLabel &&
+      (effectivePrice === 0 ||
+        s.priceGbp === 240 ||
+        s.priceGbp === 380 ||
+        s.priceGbp === 520)
+    );
+  });
+}
+
+export function getOptionPriceIdr(
+  option: Pick<PrintSizeOption, 'label' | 'priceIdr' | 'priceGbp'> | undefined
+): number {
+  if (!option) return 0;
+  if (
+    typeof option.priceIdr === 'number' &&
+    Number.isFinite(option.priceIdr) &&
+    option.priceIdr >= 0
+  ) {
+    return Math.round(option.priceIdr);
+  }
+  const isUntouchedLegacyPrint =
+    (option.label === '50×70' && option.priceGbp === 240) ||
+    (option.label === '70×100' && option.priceGbp === 380) ||
+    (option.label === '90×120' && option.priceGbp === 520);
+  if (isUntouchedLegacyPrint) return 0;
+  if (
+    typeof option.priceGbp === 'number' &&
+    Number.isFinite(option.priceGbp) &&
+    option.priceGbp > 0
+  ) {
+    return Math.round(option.priceGbp);
+  }
+  return 0;
+}
+
+export function getLowestPriceIdr(sizes: PrintSizeOption[]): number {
+  const prices = sizes
+    .map((size) => getOptionPriceIdr(size))
+    .filter((price) => price > 0);
+  if (prices.length === 0) return 0;
+  return Math.min(...prices);
+}
+
+export function formatPriceIdr(
+  amount: number,
+  emptyLabel = 'VIA WA ADMIN'
+): string {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return emptyLabel;
+  }
+  const grouped = Math.round(amount)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `Rp ${grouped}`;
+}
+
+export function normalizeWhatsappNumber(raw: string | undefined): string {
+  const digits = (raw ?? '').replace(/\D/g, '');
+  if (!digits) return DEFAULT_WHATSAPP_NUMBER;
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  return digits;
+}
+
+export function formatWhatsappDisplay(raw: string | undefined): string {
+  const normalized = normalizeWhatsappNumber(raw);
+  if (normalized === '6285134482878') {
+    return '+62 851-3448-2878';
+  }
+  return `+${normalized}`;
+}
+
+export function buildWhatsappUrl(
+  rawNumber: string | undefined,
+  message?: string
+): string {
+  const digits = normalizeWhatsappNumber(rawNumber);
+  if (!message) return `https://wa.me/${digits}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
 export const HERO_PROFILE_IMAGE: PhotoWork = {
@@ -72,113 +202,98 @@ export const HERO_PROFILE_IMAGE: PhotoWork = {
   indexNumber: '00',
   seriesLabel: 'ARCHIVE STUDY',
   seriesTitle: 'STARGAZER',
-  printTitle: 'STARGAZER BLUE TEE',
-  editionNumber: 'EDITION 01 / 25',
-  year: '©2021',
-  location: 'Lookbook Archive',
+  printTitle: 'STARGAZER OVERSIZED TEE',
+  editionNumber: 'ARTICLE 01 · ARCHIVE',
+  year: '©2024',
+  location: 'Biru Benhur · Oversized Boxy',
   image: '/src/assets/images/series_1_stargazer_img7314.jpg',
   alt: 'Model wearing royal blue Stargazer oversized graphic tee beside a spiral staircase',
-  cameraSpecs: 'Editorial Lookbook Capture · Studio Archive',
+  cameraSpecs: "Cotton combed 24's · Plastisol screen print",
   paperStock:
-    'Signed & numbered Hahnemühle Photo Rag 308gsm archival print.',
+    "Cotton combed 24's dalam potongan oversized biru benhur dengan sablon plastisol.",
   curatorialNote:
-    'Cobalt graphic tee contrasted against curved white interior steps and filtered daylight.',
-  status: 'BOTH',
-  sizes: [
-    { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
-    { label: '70×100', dimensionsCm: '70 × 100 cm', priceGbp: 380 },
-  ],
+    'Rilisan perdana Orteca ("The Beginning") yang terinspirasi lukisan Starry Night karya Vincent van Gogh.',
+  status: 'SOLD_OUT',
+  sizes: cloneGarmentSizes(),
 };
 
 export const SERIES_WORKS: PhotoWork[] = [
   {
     id: 'series-1',
     indexNumber: '01',
-    seriesLabel: 'SERIES 1',
+    seriesLabel: 'ARTICLE 01',
     seriesTitle: 'STARGAZER',
-    printTitle: 'STARGAZER BLUE TEE',
-    editionNumber: 'EDITION 02 / 25',
-    year: '©2021',
-    location: 'Lookbook Series 01',
+    printTitle: 'STARGAZER OVERSIZED TEE',
+    editionNumber: 'ARTICLE 01 / 04',
+    year: '©2024',
+    location: 'Biru Benhur · Oversized Fit',
     image: '/src/assets/images/series_1_stargazer_img7314.jpg',
-    alt: 'Series 1: Model wearing royal blue Stargazer graphic tee beside a spiral staircase',
-    cameraSpecs: 'Editorial Lookbook Capture · Series 01',
+    alt: 'Article 01: Model wearing royal blue Stargazer oversized graphic tee beside a spiral staircase',
+    cameraSpecs: "Cotton combed 24's · Plastisol screen print",
     paperStock:
-      'Signed & numbered Hahnemühle Photo Rag 308gsm archival print.',
+      "Oversized royal blue tee in Cotton combed 24's with durable plastisol back artwork.",
     curatorialNote:
-      'Clean architectural staircase lines paired with a bold cobalt Stargazer graphic silhouette.',
-    status: 'BOTH',
-    sizes: [
-      { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
-      { label: '70×100', dimensionsCm: '70 × 100 cm', priceGbp: 380 },
-    ],
+      'Orteca debut article ("The Beginning"), inspired by Vincent van Gogh\'s Starry Night: a reminder to keep looking up and chasing big dreams.',
+    status: 'SOLD_OUT',
+    sizes: cloneGarmentSizes(),
   },
   {
     id: 'series-2',
     indexNumber: '02',
-    seriesLabel: 'SERIES 2',
-    seriesTitle: 'PAVILION TRIO',
-    printTitle: 'WHITE GRAPHIC TEES, PAVILION',
-    editionNumber: 'EDITION 03 / 25',
-    year: '©2021',
-    location: 'Lookbook Series 02',
+    seriesLabel: 'ARTICLE 02',
+    seriesTitle: 'GREY MATTER',
+    printTitle: 'GREY MATTER GRAPHIC TEE',
+    editionNumber: 'ARTICLE 02 / 04',
+    year: '©2025',
+    location: 'Cream White · Illustrated Capsule',
     image: '/src/assets/images/series_2_lookbook_02.jpg',
-    alt: 'Series 2: Three models wearing matching white illustrated graphic tees under a concrete pavilion',
-    cameraSpecs: 'Editorial Lookbook Capture · Series 02',
+    alt: 'Article 02: Three models wearing cream-white Grey Matter illustrated graphic tees under a concrete pavilion',
+    cameraSpecs: 'Minimalist Philosophical Graphic T-Shirt',
     paperStock:
-      'Signed & numbered Hahnemühle Photo Rag 308gsm archival print.',
+      'Cream-white graphic tee illustrating an open book, thorns, doves, sun, and signature Grey Matter wordmark.',
     curatorialNote:
-      'Weathered concrete shelter and wild greenery framing the white graphic capsule trio.',
-    status: 'BOTH',
-    sizes: [
-      { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
-      { label: '70×100', dimensionsCm: '70 × 100 cm', priceGbp: 380 },
-    ],
+      '"Dalam kebimbangan, lahir keberanian." Menggambarkan kedalaman pikiran dan keberanian untuk tetap melangkah di tengah ketidakpastian.',
+    status: 'SOLD_OUT',
+    sizes: cloneGarmentSizes(),
   },
   {
     id: 'series-3',
     indexNumber: '03',
-    seriesLabel: 'SERIES 3',
-    seriesTitle: 'WOODLAND STUDY',
-    printTitle: 'RED HANDS TEE, WOODLAND',
-    editionNumber: 'EDITION 04 / 25',
-    year: '©2021',
-    location: 'Lookbook Series 03',
+    seriesLabel: 'ARTICLE 03',
+    seriesTitle: 'CHILDHOOD BECOMES SURVIVAL',
+    printTitle: 'CHILDHOOD BECOMES SURVIVAL TEE',
+    editionNumber: 'ARTICLE 03 / 04',
+    year: '©2026',
+    location: 'Matte Black · Enzyme Wash',
     image: '/src/assets/images/series_3_graphic_dscf2490.jpg',
-    alt: 'Series 3: Portrait of a model in a black graphic tee with red illustrated hands in woodland',
-    cameraSpecs: 'Editorial Lookbook Capture · Series 03',
+    alt: 'Article 03: Portrait of a model in a black Childhood Becomes Survival graphic tee with crimson hands artwork',
+    cameraSpecs: 'Cotton enzyme wash 24s · Plastisol screen print',
     paperStock:
-      'Signed & numbered Hahnemühle Photo Rag 308gsm archival print.',
+      'Cotton enzyme wash 24s combed fabric for a softer handfeel, matte black tone, and breathable daily wear.',
     curatorialNote:
-      'Deep forest canopy highlights the crimson chest artwork on heavyweight matte black jersey.',
-    status: 'BOTH',
-    sizes: [
-      { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
-      { label: '70×100', dimensionsCm: '70 × 100 cm', priceGbp: 380 },
-    ],
+      '"Born into conflict, raised by survival." Terinspirasi ketangguhan anak-anak di tengah konflik, disertai grafis belakang "God, Hold Them Close".',
+    status: 'SOLD_OUT',
+    sizes: cloneGarmentSizes(),
   },
   {
     id: 'series-4',
     indexNumber: '04',
-    seriesLabel: 'SERIES 4',
-    seriesTitle: 'UNWRITTEN OTK',
-    printTitle: 'UNWRITTEN RINGER EDITION',
-    editionNumber: 'EDITION 01 / 25',
-    year: '©2021',
-    location: 'Lookbook Series 04 · On Sale',
+    seriesLabel: 'ARTICLE 04',
+    seriesTitle: 'UNWRITTEN BY OTHERS',
+    printTitle: 'UNWRITTEN RINGER TEE',
+    editionNumber: 'ARTICLE 04 / 04',
+    year: '©2026',
+    location: 'Closing Article 2026 · Pre-Order',
     image: '/src/assets/images/edition_onsale_img0450.jpg',
     galleryImage: '/src/assets/images/series_4_unwritten_img0385.jpg',
-    alt: 'Series 4: Two models wearing white navy-trimmed Unwritten ringer tees',
-    cameraSpecs: 'Editorial Lookbook Capture · Series 04',
+    alt: 'Article 04: Two models wearing white navy-trimmed Unwritten by Others ringer tees',
+    cameraSpecs: 'Ringer T-Shirt & Apparel Series · Pre-Order Based',
     paperStock:
-      'Signed & numbered Hahnemühle Photo Rag 308gsm archival print.',
+      'White ringer tee with cobalt collar and sleeve trim, crimson-navy typography, and swallow motif ("freedom is a choice").',
     curatorialNote:
-      'Twin Unwritten ringer tees photographed across outdoor concrete steps and neighbourhood courts.',
-    status: 'BOTH',
-    sizes: [
-      { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
-      { label: '70×100', dimensionsCm: '70 × 100 cm', priceGbp: 380 },
-    ],
+      'Closing article of 2026. Merepresentasikan keberanian mengambil kendali atas kisah hidup sendiri tanpa didikte batasan orang lain.',
+    status: 'PRE_ORDER',
+    sizes: cloneGarmentSizes(),
   },
 ];
 
@@ -204,9 +319,139 @@ export const DEFAULT_STORE_DATA: StoreData = {
     enabled: true,
     position: 'bottom-right',
     targetWorkId: FEATURED_ON_SALE_WORK.id,
-    badgeText: 'EDITION AVAILABLE & PRE-ORDER',
-    headline: 'Unwritten OTK Edition open for purchase and pre-order.',
-    ctaLabel: 'VIEW EDITION',
+    badgeText: 'ARTICLE 04 · PRE-ORDER OPEN',
+    headline: 'Unwritten by Others closing article 2026 is open for pre-order.',
+    ctaLabel: 'VIEW ARTICLE',
   },
   orderEmail: 'abelagaphe@gmail.com',
+  whatsappNumber: DEFAULT_WHATSAPP_NUMBER,
 };
+
+const LEGACY_PRODUCT_TITLES = new Set([
+  'STARGAZER BLUE TEE',
+  'WHITE GRAPHIC TEES, PAVILION',
+  'RED HANDS TEE, WOODLAND',
+  'UNWRITTEN RINGER EDITION',
+  'UNTITLED PRINT',
+]);
+
+const LEGACY_SERIES_TITLES = new Set([
+  'PAVILION TRIO',
+  'WOODLAND STUDY',
+  'UNWRITTEN OTK',
+  'UNTITLED SERIES',
+]);
+
+const LEGACY_NOTE_PREFIXES = [
+  'Clean architectural staircase lines',
+  'Weathered concrete shelter',
+  'Deep forest canopy',
+  'Twin Unwritten ringer tees photographed across outdoor',
+  'Limited archival edition from the London collection.',
+];
+
+// Upgrade untouched Francesco Gioia placeholders on stored data without overwriting uploaded Blob URLs or crops.
+export function migrateLegacyStoreData(input: StoreData): StoreData {
+  const canonicalById = new Map(SERIES_WORKS.map((item) => [item.id, item]));
+
+  const products = input.products.map((product, idx) => {
+    const canonical =
+      canonicalById.get(product.id) ?? SERIES_WORKS[idx] ?? SERIES_WORKS[0];
+    const usesLegacyLabel = /^SERIES \d+$/i.test(product.seriesLabel.trim());
+    const usesLegacySeriesTitle = LEGACY_SERIES_TITLES.has(
+      product.seriesTitle.trim().toUpperCase()
+    );
+    const usesLegacyPrintTitle = LEGACY_PRODUCT_TITLES.has(
+      product.printTitle.trim().toUpperCase()
+    );
+    const usesLegacyEditionNum = /^EDITION \d+ \/ 25$/i.test(
+      product.editionNumber.trim()
+    );
+    const usesLegacyYear = product.year.trim() === '©2021';
+    const usesLegacyLocation =
+      product.location.trim() === 'London' ||
+      /^Lookbook Series \d+/i.test(product.location.trim());
+    const usesLegacySpecs =
+      /^Editorial Lookbook Capture/i.test(product.cameraSpecs.trim()) ||
+      /35mm Rangefinder|Leica/i.test(product.cameraSpecs);
+    const usesLegacyPaper = /Hahnem|Photo Rag/i.test(product.paperStock);
+    const usesLegacyNote = LEGACY_NOTE_PREFIXES.some((prefix) =>
+      product.curatorialNote.startsWith(prefix)
+    );
+
+    return {
+      ...product,
+      seriesLabel: usesLegacyLabel
+        ? canonical.seriesLabel
+        : product.seriesLabel,
+      seriesTitle: usesLegacySeriesTitle
+        ? canonical.seriesTitle
+        : product.seriesTitle,
+      printTitle: usesLegacyPrintTitle
+        ? canonical.printTitle
+        : product.printTitle,
+      editionNumber: usesLegacyEditionNum
+        ? canonical.editionNumber
+        : product.editionNumber,
+      year: usesLegacyYear ? canonical.year : product.year,
+      location: usesLegacyLocation ? canonical.location : product.location,
+      cameraSpecs: usesLegacySpecs ? canonical.cameraSpecs : product.cameraSpecs,
+      paperStock: usesLegacyPaper ? canonical.paperStock : product.paperStock,
+      curatorialNote: usesLegacyNote
+        ? canonical.curatorialNote
+        : product.curatorialNote,
+      sizes: isLegacyPrintSizeList(product.sizes)
+        ? cloneGarmentSizes()
+        : product.sizes.map((sz) => ({
+            ...sz,
+            priceIdr: getOptionPriceIdr(sz),
+          })),
+    };
+  });
+
+  const promoPopup: PromoPopupConfig = {
+    ...input.promoPopup,
+    badgeText:
+      input.promoPopup.badgeText === 'EDITION AVAILABLE & PRE-ORDER'
+        ? DEFAULT_STORE_DATA.promoPopup.badgeText
+        : input.promoPopup.badgeText,
+    headline:
+      input.promoPopup.headline ===
+      'Unwritten OTK Edition open for purchase and pre-order.'
+        ? DEFAULT_STORE_DATA.promoPopup.headline
+        : input.promoPopup.headline,
+    ctaLabel:
+      input.promoPopup.ctaLabel === 'VIEW EDITION'
+        ? DEFAULT_STORE_DATA.promoPopup.ctaLabel
+        : input.promoPopup.ctaLabel,
+  };
+
+  const resolveHeroTitle = (title: string, fallbackTitle: string) =>
+    LEGACY_PRODUCT_TITLES.has(title.trim().toUpperCase())
+      ? fallbackTitle
+      : title;
+
+  const heroMedia: HeroMediaConfig = {
+    ...input.heroMedia,
+    profileTitle: resolveHeroTitle(
+      input.heroMedia.profileTitle,
+      SERIES_WORKS[0].printTitle
+    ),
+    rightCardTitle: resolveHeroTitle(
+      input.heroMedia.rightCardTitle,
+      FEATURED_ON_SALE_WORK.printTitle
+    ),
+    leftPortraitTitle: resolveHeroTitle(
+      input.heroMedia.leftPortraitTitle,
+      HERO_NIGHT_WORK.printTitle
+    ),
+  };
+
+  return {
+    ...input,
+    products,
+    heroMedia,
+    promoPopup,
+    whatsappNumber: normalizeWhatsappNumber(input.whatsappNumber),
+  };
+}

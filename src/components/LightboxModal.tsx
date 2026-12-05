@@ -1,6 +1,11 @@
 import { useEffect } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { PhotoWork, PrintSizeOption } from '../data/portfolio';
+import {
+  PhotoWork,
+  PrintSizeOption,
+  formatPriceIdr,
+  getOptionPriceIdr,
+} from '../data/portfolio';
 import { EditorialImage } from './EditorialImage';
 
 interface LightboxModalProps {
@@ -27,6 +32,8 @@ export function LightboxModal({
   useEffect(() => {
     if (!work) return;
 
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const currentIndex = allWorks.findIndex((item) => item.id === work.id);
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -43,7 +50,10 @@ export function LightboxModal({
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [work, allWorks, onClose, onNavigate]);
 
   if (!work) return null;
@@ -62,30 +72,30 @@ export function LightboxModal({
       className="fixed inset-0 z-50 bg-[#090909]/95 flex flex-col justify-between p-4 sm:p-8"
     >
       {/* Top Bar */}
-      <div className="flex items-center justify-between gap-4 border-b border-[#242424] pb-4">
-        <div className="flex items-center gap-4">
-          <span className="font-mono text-[11px] uppercase tabular-nums text-[#5C85C7]">
+      <div className="flex items-center justify-between gap-3 border-b border-[#242424] pb-3 sm:pb-4">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <span className="font-mono text-[11px] uppercase tabular-nums text-[#5C85C7] shrink-0">
             {work.seriesLabel}
           </span>
-          <span className="text-[12px] uppercase tracking-[0.8px] text-[#F5F5F5]">
+          <span className="text-[12px] uppercase tracking-[0.8px] text-[#F5F5F5] truncate">
             {work.seriesTitle}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onNavigate(prevWork)}
-            aria-label="Previous photograph"
-            className="p-2 border border-[#242424] text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150 cursor-pointer"
+            aria-label="Previous article photograph"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center border border-[#242424] text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => onNavigate(nextWork)}
-            aria-label="Next photograph"
-            className="p-2 border border-[#242424] text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150 cursor-pointer"
+            aria-label="Next article photograph"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center border border-[#242424] text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150 cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -93,7 +103,7 @@ export function LightboxModal({
             type="button"
             onClick={onClose}
             aria-label="Close lightbox"
-            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#3A3A3A] text-[#F5F5F5] hover:border-[#F5F5F5] font-mono text-[11px] uppercase transition-colors duration-150 cursor-pointer"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-[#3A3A3A] text-[#F5F5F5] hover:border-[#F5F5F5] font-mono text-[11px] uppercase transition-colors duration-150 cursor-pointer"
           >
             <span>ESC</span>
             <X className="w-3.5 h-3.5" />
@@ -102,8 +112,8 @@ export function LightboxModal({
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 py-6 overflow-y-auto items-center max-w-screen-xl mx-auto w-full">
-        <div className="lg:col-span-7 flex items-center justify-center bg-[#050505] border border-[#242424] h-[52vh] lg:h-[72vh] overflow-hidden">
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 py-4 sm:py-6 overflow-y-auto items-center max-w-screen-xl mx-auto w-full">
+        <div className="lg:col-span-7 flex items-center justify-center bg-[#050505] border border-[#242424] h-[40svh] sm:h-[52vh] lg:h-[72vh] overflow-hidden">
           <EditorialImage
             src={work.image}
             alt={work.alt}
@@ -127,7 +137,7 @@ export function LightboxModal({
 
           <div className="border-t border-b border-[#242424] py-4 flex flex-col gap-2">
             <span className="text-[10px] tracking-[0.6px] uppercase text-[#A3A3A3]">
-              TECHNICAL NOTES
+              GARMENT &amp; FABRIC NOTES
             </span>
             <span className="font-mono text-[11px] leading-[18px] text-[#F5F5F5]">
               {work.cameraSpecs}
@@ -139,7 +149,7 @@ export function LightboxModal({
 
           <div className="flex flex-col sm:flex-row gap-3">
             {work.status === 'SOLD_OUT' ? (
-              <span className="flex-1 border border-[#3A3A3A] text-[#A3A3A3] px-5 py-3 text-center font-mono text-[12px] tracking-[0.8px] uppercase whitespace-nowrap">
+              <span className="flex-1 min-h-[44px] inline-flex items-center justify-center border border-[#3A3A3A] text-[#A3A3A3] px-5 py-3 text-center font-mono text-[12px] tracking-[0.8px] uppercase whitespace-nowrap">
                 EDITION SOLD OUT
               </span>
             ) : (
@@ -152,10 +162,13 @@ export function LightboxModal({
                     work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'PURCHASE'
                   )
                 }
-                className="flex-1 bg-[#F5F5F5] text-[#090909] px-5 py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#A3A3A3] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center bg-[#F5F5F5] text-[#090909] px-5 py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#A3A3A3] transition-colors duration-150 whitespace-nowrap cursor-pointer"
               >
-                {work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'ADD'}{' '}
-                {defaultSize.label} PRINT · £{defaultSize.priceGbp}
+                {work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'ORDER'} SIZE{' '}
+                {defaultSize.label}
+                {getOptionPriceIdr(defaultSize) > 0
+                  ? ` · ${formatPriceIdr(getOptionPriceIdr(defaultSize))}`
+                  : ''}
               </button>
             )}
             <button
@@ -164,9 +177,9 @@ export function LightboxModal({
                 onSelectForEdition(work);
                 onClose();
               }}
-              className="flex-1 border border-[#F5F5F5] bg-[#090909] text-[#F5F5F5] px-5 py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+              className="flex-1 min-h-[44px] inline-flex items-center justify-center border border-[#F5F5F5] bg-[#090909] text-[#F5F5F5] px-5 py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] transition-colors duration-150 whitespace-nowrap cursor-pointer"
             >
-              VIEW IN PRINT EDITION
+              VIEW IN ARTICLE SHOWCASE
             </button>
           </div>
         </div>

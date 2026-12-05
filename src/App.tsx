@@ -15,6 +15,9 @@ import {
   PhotoWork,
   PrintSizeOption,
   StoreData,
+  formatPriceIdr,
+  getOptionPriceIdr,
+  migrateLegacyStoreData,
 } from './data/portfolio';
 import { fetchStoreData } from './lib/storeApi';
 
@@ -32,7 +35,10 @@ function readCachedStore(): StoreData | null {
       parsed.heroMedia &&
       parsed.promoPopup
     ) {
-      return parsed as StoreData;
+      return migrateLegacyStoreData({
+        ...DEFAULT_STORE_DATA,
+        ...(parsed as StoreData),
+      });
     }
   } catch {
     // Ignore corrupted cache and fall back to network fetch.
@@ -150,7 +156,9 @@ export default function App() {
 
     const prefix =
       orderType === 'PRE-ORDER' ? 'PRE-ORDER RESERVED' : 'ADDED TO BAG';
-    setToastMessage(`${prefix} · £${size.priceGbp} (${size.label})`);
+    const unitPrice = getOptionPriceIdr(size);
+    const priceSuffix = unitPrice > 0 ? ` · ${formatPriceIdr(unitPrice)}` : '';
+    setToastMessage(`${prefix} · SIZE ${size.label}${priceSuffix}`);
   };
 
   const handleUpdateQuantity = (key: string, delta: number) => {
@@ -223,7 +231,7 @@ export default function App() {
   const allInspectableWorks = [heroProfileWork, ...storeData.products];
 
   return (
-    <div className="min-h-screen bg-[#090909] text-[#F5F5F5] selection:bg-[#F5F5F5] selection:text-[#090909]">
+    <div className="min-h-screen overflow-x-clip bg-[#090909] text-[#F5F5F5] selection:bg-[#F5F5F5] selection:text-[#090909]">
       <HeroSection
         heroMedia={storeData.heroMedia}
         products={storeData.products}
@@ -245,6 +253,7 @@ export default function App() {
       <CareFaqSection />
 
       <ColophonSection
+        whatsappNumber={storeData.whatsappNumber}
         onOpenBag={() => setBagOpen(true)}
         onOpenAdmin={handleOpenAdmin}
       />
@@ -262,9 +271,9 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-8 right-8 z-40 bg-[#090909] border border-[#F5F5F5] px-4 py-2 flex items-center gap-4"
+          className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-8 sm:right-8 z-40 bg-[#090909] border border-[#F5F5F5] px-4 py-2 flex items-center justify-between gap-4"
         >
-          <span className="font-mono text-[11px] leading-[14px] tracking-[0.4px] uppercase text-[#F5F5F5]">
+          <span className="font-mono text-[11px] leading-[14px] tracking-[0.4px] uppercase text-[#F5F5F5] min-w-0 truncate">
             {toastMessage}
           </span>
           <button
@@ -273,7 +282,7 @@ export default function App() {
               setToastMessage(null);
               setBagOpen(true);
             }}
-            className="font-mono text-[11px] uppercase text-[#5C85C7] hover:underline cursor-pointer"
+            className="min-h-[44px] inline-flex items-center px-2 font-mono text-[11px] uppercase text-[#5C85C7] hover:underline shrink-0 cursor-pointer"
           >
             OPEN BAG
           </button>
@@ -293,6 +302,7 @@ export default function App() {
         isOpen={bagOpen}
         items={bagItems}
         orderEmail={storeData.orderEmail}
+        whatsappNumber={storeData.whatsappNumber}
         onClose={() => setBagOpen(false)}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}

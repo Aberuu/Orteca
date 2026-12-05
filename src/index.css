@@ -99,6 +99,15 @@
   letter-spacing: -0.025em;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Native transform and filter bypass Tailwind v4 discrete custom properties for smooth interpolation. */
 .gallery-card-img {
   filter: grayscale(100%) contrast(1.04);
@@ -109,12 +118,25 @@
     filter 450ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.group:hover .gallery-card-img,
-.group:focus-visible .gallery-card-img,
-.group:active .gallery-card-img {
-  filter: grayscale(0%) contrast(1);
-  transform: scale(1.03);
-  transition-duration: 600ms;
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .gallery-card-img,
+  .group:focus-visible .gallery-card-img,
+  .group:active .gallery-card-img {
+    filter: grayscale(0%) contrast(1);
+    transform: scale(1.03);
+    transition-duration: 600ms;
+  }
+}
+
+@media (hover: none) {
+  .gallery-card-img {
+    filter: none;
+  }
+
+  .group:active .gallery-card-img {
+    transform: scale(1.02);
+    transition-duration: 220ms;
+  }
 }
 
 .hero-card-img {
