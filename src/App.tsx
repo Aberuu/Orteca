@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AdminPanel } from './components/AdminPanel';
 import { BagDrawer, BagItem } from './components/BagDrawer';
+import { CareFaqSection } from './components/CareFaqSection';
 import { ColophonSection } from './components/ColophonSection';
 import { GallerySection } from './components/GallerySection';
 import { HeroSection } from './components/HeroSection';
@@ -191,6 +192,8 @@ export default function App() {
         works={storeData.products}
         onInspectWork={setLightboxWork}
       />
+
+      <CareFaqSection />
 
       <ColophonSection
         onOpenBag={() => setBagOpen(true)}
