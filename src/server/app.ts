@@ -382,7 +382,88 @@ function writeLocalStoreFile(data: StoreData): StoreData {
   return normalized;
 }
 
+function getSupabaseConfig(): {
+  url: string;
+  anonKey: string;
+  writeSecret: string;
+} | null {
+  const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
+  const anonKey = process.env.SUPABASE_ANON_KEY?.trim();
+  const writeSecret = process.env.ORTECA_SUPABASE_WRITE_SECRET?.trim() || '';
+  if (!url || !anonKey) return null;
+  return { url, anonKey, writeSecret };
+}
+
+async function readSupabaseStore(cfg: {
+  url: string;
+  anonKey: string;
+}): Promise<StoreData | null> {
+  const res = await fetch(
+    `${cfg.url}/rest/v1/orteca_store?id=eq.main&select=data`,
+    {
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${cfg.anonKey}`,
+      },
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Supabase read error (${res.status})`);
+  }
+  const rows = (await res.json()) as Array<{ data?: unknown }>;
+  if (Array.isArray(rows) && rows.length > 0 && rows[0]?.data) {
+    return normalizeStoreData(rows[0].data);
+  }
+  return null;
+}
+
+async function writeSupabaseStore(
+  cfg: { url: string; anonKey: string; writeSecret: string },
+  data: StoreData
+): Promise<StoreData> {
+  if (!cfg.writeSecret) {
+    throw new Error(
+      'ORTECA_SUPABASE_WRITE_SECRET belum diatur di Vercel Environment Variables.'
+    );
+  }
+  const res = await fetch(`${cfg.url}/rest/v1/rpc/orteca_set_store`, {
+    method: 'POST',
+    headers: {
+      apikey: cfg.anonKey,
+      Authorization: `Bearer ${cfg.anonKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      p_write_secret: cfg.writeSecret,
+      p_data: data,
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Gagal menyimpan ke Supabase (${res.status}): ${errText}`);
+  }
+  return data;
+}
+
 async function readStoreData(): Promise<StoreData> {
+  const supabase = getSupabaseConfig();
+  if (supabase) {
+    try {
+      const existing = await readSupabaseStore(supabase);
+      if (existing) return existing;
+      const initial = cloneDefaultStore();
+      if (supabase.writeSecret) {
+        await writeSupabaseStore(supabase, initial).catch((err) => {
+          console.error('[orteca-api] Supabase initial seed failed:', err);
+        });
+      }
+      return initial;
+    } catch (err) {
+      console.error('[orteca-api] Supabase read failed:', err);
+      return cloneDefaultStore();
+    }
+  }
+
   const redis = getRedisClient();
   if (redis) {
     try {
@@ -408,6 +489,12 @@ async function readStoreData(): Promise<StoreData> {
 
 async function writeStoreData(data: StoreData): Promise<StoreData> {
   const normalized = normalizeStoreData(data);
+
+  const supabase = getSupabaseConfig();
+  if (supabase) {
+    return writeSupabaseStore(supabase, normalized);
+  }
+
   const redis = getRedisClient();
   if (redis) {
     await redis.set(REDIS_STORE_KEY, normalized);
@@ -416,7 +503,7 @@ async function writeStoreData(data: StoreData): Promise<StoreData> {
 
   if (IS_VERCEL) {
     throw new Error(
-      'Database katalog belum terhubung. Tambahkan integrasi Upstash Redis (UPSTASH_REDIS_REST_URL & UPSTASH_REDIS_REST_TOKEN) di Vercel Project Settings.'
+      'Database katalog belum terhubung. Tambahkan Supabase (SUPABASE_URL, SUPABASE_ANON_KEY, ORTECA_SUPABASE_WRITE_SECRET) atau Upstash Redis di Vercel Project Settings.'
     );
   }
 
