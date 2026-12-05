@@ -164,7 +164,6 @@ export default function App() {
     storeData.products[0] ??
     null;
 
-  const bagCount = bagItems.reduce((sum, item) => sum + item.quantity, 0);
   const heroProfileWork: PhotoWork = {
     ...HERO_PROFILE_IMAGE,
     image: storeData.heroMedia.profileImage,
@@ -176,10 +175,8 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#090909] text-[#F5F5F5] selection:bg-[#F5F5F5] selection:text-[#090909]">
       <HeroSection
-        bagCount={bagCount}
         heroMedia={storeData.heroMedia}
         products={storeData.products}
-        onOpenBag={() => setBagOpen(true)}
         onInspectWork={setLightboxWork}
       />
 

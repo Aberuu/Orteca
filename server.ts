@@ -1,9 +1,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import express, { NextFunction, Request, Response } from 'express';
 import {
+  DEFAULT_EDITION_CROP,
+  DEFAULT_GALLERY_CROP,
+  DEFAULT_HERO_CROP,
   DEFAULT_STORE_DATA,
   HeroMediaConfig,
   PhotoWork,
@@ -12,12 +16,13 @@ import {
   PromoPopupConfig,
   StoreData,
 } from './src/data/portfolio';
+import { clampCrop } from './src/lib/imageCrop';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
 
 const PORT = Number(process.env.PORT ?? 3000);
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.HOST?.trim();
 const DATA_DIR = path.resolve(process.env.ORTECA_DATA_DIR || 'data');
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const STORE_FILE = path.join(DATA_DIR, 'store.json');
@@ -221,6 +226,12 @@ function normalizeStoreData(input: unknown): StoreData {
             ),
             status,
             sizes: normalizeSizes(item.sizes),
+            ...(item.editionCrop
+              ? { editionCrop: clampCrop(item.editionCrop, DEFAULT_EDITION_CROP) }
+              : {}),
+            ...(item.galleryCrop
+              ? { galleryCrop: clampCrop(item.galleryCrop, DEFAULT_GALLERY_CROP) }
+              : {}),
           };
         })
     : defaults.products;
@@ -242,6 +253,9 @@ function normalizeStoreData(input: unknown): StoreData {
       defaults.heroMedia.profileAlt,
       240
     ),
+    ...(rawHero.profileCrop
+      ? { profileCrop: clampCrop(rawHero.profileCrop, DEFAULT_HERO_CROP) }
+      : {}),
     rightCardImage: sanitizeText(
       rawHero.rightCardImage,
       defaults.heroMedia.rightCardImage,
@@ -257,6 +271,9 @@ function normalizeStoreData(input: unknown): StoreData {
       defaults.heroMedia.rightCardAlt,
       240
     ),
+    ...(rawHero.rightCardCrop
+      ? { rightCardCrop: clampCrop(rawHero.rightCardCrop, DEFAULT_HERO_CROP) }
+      : {}),
     leftPortraitImage: sanitizeText(
       rawHero.leftPortraitImage,
       defaults.heroMedia.leftPortraitImage,
@@ -272,6 +289,9 @@ function normalizeStoreData(input: unknown): StoreData {
       defaults.heroMedia.leftPortraitAlt,
       240
     ),
+    ...(rawHero.leftPortraitCrop
+      ? { leftPortraitCrop: clampCrop(rawHero.leftPortraitCrop, DEFAULT_HERO_CROP) }
+      : {}),
   };
 
   const rawPopup = (raw.promoPopup || {}) as Partial<PromoPopupConfig>;
@@ -359,6 +379,7 @@ async function startServer() {
   readStoreFile();
 
   const app = express();
+  const httpServer = http.createServer(app);
   app.use(express.json({ limit: '15mb' }));
 
   const isAuthenticated = (req: Request): boolean => {
@@ -494,7 +515,10 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -506,8 +530,9 @@ async function startServer() {
     });
   }
 
-  const server = app.listen(PORT, HOST, () => {
-    const addr = server.address();
+  // Omit explicit host so Node binds dual-stack (IPv6 ::1 + IPv4 127.0.0.1) on Windows.
+  const onListening = () => {
+    const addr = httpServer.address();
     const activePort =
       typeof addr === 'object' && addr ? addr.port : PORT;
     console.log(
@@ -518,7 +543,12 @@ async function startServer() {
         '[orteca-server] ADMIN_PASSWORD not set in .env; using local default "orteca-admin".'
       );
     }
-  });
+  };
+  if (HOST) {
+    httpServer.listen(PORT, HOST, onListening);
+  } else {
+    httpServer.listen(PORT, onListening);
+  }
 }
 
 startServer().catch((err) => {

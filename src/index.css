@@ -79,6 +79,15 @@
   letter-spacing: -0.03em;
 }
 
+.hero-ref-type {
+  font-family: var(--font-display);
+  font-weight: 300;
+  text-transform: uppercase;
+  font-size: clamp(2.1rem, 7.2vw, 6.5rem);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+}
+
 .headline-lg-type {
   font-family: var(--font-display);
   font-weight: 300;

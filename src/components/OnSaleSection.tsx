@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { PhotoWork, PrintSizeOption } from '../data/portfolio';
+import { DEFAULT_EDITION_CROP, PhotoWork, PrintSizeOption } from '../data/portfolio';
+import { getCropImageStyle, getCropTransformStyle } from '../lib/imageCrop';
 import { EditorialImage } from './EditorialImage';
 
 interface OnSaleSectionProps {
@@ -63,14 +64,20 @@ export function OnSaleSection({
               key={work.id}
               data-active={isActive}
               aria-hidden={!isActive}
-              className="edition-crossfade-layer absolute inset-0"
+              className="edition-crossfade-layer absolute inset-0 overflow-hidden"
             >
-              <EditorialImage
-                src={work.image}
-                alt={isActive ? work.alt : ''}
-                fallbackTitle={work.printTitle}
-                className="w-full h-full object-cover"
-              />
+              <div
+                className="w-full h-full"
+                style={getCropTransformStyle(work.editionCrop, DEFAULT_EDITION_CROP)}
+              >
+                <EditorialImage
+                  src={work.image}
+                  alt={isActive ? work.alt : ''}
+                  fallbackTitle={work.printTitle}
+                  style={getCropImageStyle(work.editionCrop, DEFAULT_EDITION_CROP)}
+                  className="w-full h-full object-cover"
+                />
+              </div>
             </div>
           );
         })}

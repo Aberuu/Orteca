@@ -1,4 +1,8 @@
-import { PhotoWork } from '../data/portfolio';
+import {
+  DEFAULT_GALLERY_CROP,
+  PhotoWork,
+} from '../data/portfolio';
+import { getCropImageStyle, getCropTransformStyle } from '../lib/imageCrop';
 import { EditorialImage } from './EditorialImage';
 
 interface GallerySectionProps {
@@ -39,12 +43,18 @@ export function GallerySection({ works, onInspectWork }: GallerySectionProps) {
               aria-label={`Open ${work.seriesLabel}: ${work.seriesTitle}`}
               className="relative min-h-[50vh] lg:min-h-screen overflow-hidden group text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5C85C7] focus-visible:-outline-offset-2"
             >
-              <EditorialImage
-                src={work.galleryImage || work.image}
-                alt={work.alt}
-                fallbackTitle={work.seriesTitle}
-                className="gallery-card-img absolute inset-0 w-full h-full object-cover"
-              />
+              <div
+                className="absolute inset-0 w-full h-full"
+                style={getCropTransformStyle(work.galleryCrop, DEFAULT_GALLERY_CROP)}
+              >
+                <EditorialImage
+                  src={work.galleryImage || work.image}
+                  alt={work.alt}
+                  fallbackTitle={work.seriesTitle}
+                  style={getCropImageStyle(work.galleryCrop, DEFAULT_GALLERY_CROP)}
+                  className="gallery-card-img w-full h-full object-cover"
+                />
+              </div>
             <div
               aria-hidden="true"
               className="absolute inset-0 bg-[linear-gradient(to_top,rgba(5,5,5,0.95)_0%,rgba(5,5,5,0.68)_22%,rgba(5,5,5,0.12)_50%,transparent_100%)] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-80 group-focus-visible:opacity-80"

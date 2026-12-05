@@ -12,11 +12,15 @@ async function parseErrorMessage(
   response: Response,
   fallback: string
 ): Promise<string> {
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    return 'Server Express (/api) belum aktif di port ini. Hentikan proses Vite lama lalu jalankan ulang npm run dev.';
+  }
   try {
     const data = (await response.json()) as { error?: string };
     if (data?.error) return data.error;
   } catch {
-    // Ignore non-JSON error responses and fall back to default message.
+    // Ignore malformed JSON responses and fall back to default message.
   }
   return fallback;
 }
@@ -25,7 +29,8 @@ export async function fetchStoreData(): Promise<StoreData> {
   const response = await fetch('/api/store', {
     credentials: 'same-origin',
   });
-  if (!response.ok) {
+  const contentType = response.headers.get('content-type') || '';
+  if (!response.ok || !contentType.includes('application/json')) {
     throw new Error(
       await parseErrorMessage(response, 'Gagal memuat data toko dari server.')
     );
@@ -49,7 +54,8 @@ export async function loginAdmin(password: string): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ password }),
   });
-  if (!response.ok) {
+  const contentType = response.headers.get('content-type') || '';
+  if (!response.ok || !contentType.includes('application/json')) {
     throw new Error(await parseErrorMessage(response, 'Login admin gagal.'));
   }
 }

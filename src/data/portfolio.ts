@@ -1,3 +1,12 @@
+import { ImageCrop } from '../lib/imageCrop';
+
+export {
+  DEFAULT_EDITION_CROP,
+  DEFAULT_GALLERY_CROP,
+  DEFAULT_HERO_CROP,
+} from '../lib/imageCrop';
+export type { ImageCrop } from '../lib/imageCrop';
+
 export type ProductSaleStatus = 'BOTH' | 'ON_SALE' | 'PRE_ORDER' | 'SOLD_OUT';
 
 export interface PrintSizeOption {
@@ -17,6 +26,8 @@ export interface PhotoWork {
   location: string;
   image: string;
   galleryImage?: string;
+  editionCrop?: ImageCrop;
+  galleryCrop?: ImageCrop;
   alt: string;
   cameraSpecs: string;
   paperStock: string;
@@ -29,12 +40,15 @@ export interface HeroMediaConfig {
   profileImage: string;
   profileTitle: string;
   profileAlt: string;
+  profileCrop?: ImageCrop;
   rightCardImage: string;
   rightCardTitle: string;
   rightCardAlt: string;
+  rightCardCrop?: ImageCrop;
   leftPortraitImage: string;
   leftPortraitTitle: string;
   leftPortraitAlt: string;
+  leftPortraitCrop?: ImageCrop;
 }
 
 export interface PromoPopupConfig {
@@ -54,21 +68,21 @@ export interface StoreData {
 }
 
 export const HERO_PROFILE_IMAGE: PhotoWork = {
-  id: 'bw-profile',
+  id: 'series-1-study',
   indexNumber: '00',
   seriesLabel: 'ARCHIVE STUDY',
-  seriesTitle: 'CITY ARCHIVE',
-  printTitle: 'SIDE PROFILE, FLEET STREET',
-  editionNumber: 'EDITION 05 / 25',
+  seriesTitle: 'STARGAZER',
+  printTitle: 'STARGAZER BLUE TEE',
+  editionNumber: 'EDITION 01 / 25',
   year: '©2021',
-  location: 'Fleet Street, London',
-  image: '/src/assets/images/photo_bw_profile_1796180043887.jpg',
-  alt: 'Monochrome side-profile street portrait of a pedestrian walking past dark architectural stone',
-  cameraSpecs: 'Leica M6 · 50mm Summicron · Ilford HP5 400 · f/4 · 1/500s',
+  location: 'Lookbook Archive',
+  image: '/src/assets/images/series_1_stargazer_img7314.jpg',
+  alt: 'Model wearing royal blue Stargazer oversized graphic tee beside a spiral staircase',
+  cameraSpecs: 'Editorial Lookbook Capture · Studio Archive',
   paperStock:
-    'Signed & numbered Hahnemühle Photo Rag Baryta 315gsm silver-toned pigment print.',
+    'Signed & numbered Hahnemühle Photo Rag 308gsm archival print.',
   curatorialNote:
-    'Captured along Fleet Street after morning rain. Side window illumination separates figure from weathered Portland stone.',
+    'Cobalt graphic tee contrasted against curved white interior steps and filtered daylight.',
   status: 'BOTH',
   sizes: [
     { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
@@ -78,21 +92,21 @@ export const HERO_PROFILE_IMAGE: PhotoWork = {
 
 export const SERIES_WORKS: PhotoWork[] = [
   {
-    id: 'london-faces',
+    id: 'series-1',
     indexNumber: '01',
     seriesLabel: 'SERIES 1',
-    seriesTitle: 'LONDON FACES',
-    printTitle: 'ORANGE SCARF, SHOREDITCH',
+    seriesTitle: 'STARGAZER',
+    printTitle: 'STARGAZER BLUE TEE',
     editionNumber: 'EDITION 02 / 25',
     year: '©2021',
-    location: 'Redchurch Street, London',
-    image: '/src/assets/images/photo_scarf_portrait_1796180044308.jpg',
-    alt: 'Series 1: Street portrait of woman in orange scarf shielding eyes from sun',
-    cameraSpecs: 'Leica M6 · 35mm Summilux · Kodak Portra 400 · f/2.8 · 1/1000s',
+    location: 'Lookbook Series 01',
+    image: '/src/assets/images/series_1_stargazer_img7314.jpg',
+    alt: 'Series 1: Model wearing royal blue Stargazer graphic tee beside a spiral staircase',
+    cameraSpecs: 'Editorial Lookbook Capture · Series 01',
     paperStock:
-      'Signed & numbered Hahnemühle Photo Rag 308gsm archival pigment print.',
+      'Signed & numbered Hahnemühle Photo Rag 308gsm archival print.',
     curatorialNote:
-      'Low autumn sunlight cutting through Brick Lane corridors illuminates silk and gesture in a fleeting half-second.',
+      'Clean architectural staircase lines paired with a bold cobalt Stargazer graphic silhouette.',
     status: 'BOTH',
     sizes: [
       { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
@@ -100,21 +114,21 @@ export const SERIES_WORKS: PhotoWork[] = [
     ],
   },
   {
-    id: 'night-light',
+    id: 'series-2',
     indexNumber: '02',
     seriesLabel: 'SERIES 2',
-    seriesTitle: 'NIGHT LIGHT',
-    printTitle: 'SOHO DOORWAY, W1',
+    seriesTitle: 'PAVILION TRIO',
+    printTitle: 'WHITE GRAPHIC TEES, PAVILION',
     editionNumber: 'EDITION 03 / 25',
     year: '©2021',
-    location: 'Greek Street, Soho, London',
-    image: '/src/assets/images/photo_cigarette_portrait_1796180045465.jpg',
-    alt: 'Series 2: Editorial street portrait of woman with cigarette outside Soho doorway',
-    cameraSpecs: 'Leica M6 · 35mm Summilux · Cinestill 800T · f/1.4 · 1/60s',
+    location: 'Lookbook Series 02',
+    image: '/src/assets/images/series_2_lookbook_02.jpg',
+    alt: 'Series 2: Three models wearing matching white illustrated graphic tees under a concrete pavilion',
+    cameraSpecs: 'Editorial Lookbook Capture · Series 02',
     paperStock:
-      'Signed & numbered Hahnemühle Photo Rag 308gsm archival pigment print.',
+      'Signed & numbered Hahnemühle Photo Rag 308gsm archival print.',
     curatorialNote:
-      'Tungsten doorway light and neon spill converge on wet cobblestones at closing hour in Soho.',
+      'Weathered concrete shelter and wild greenery framing the white graphic capsule trio.',
     status: 'BOTH',
     sizes: [
       { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
@@ -122,21 +136,21 @@ export const SERIES_WORKS: PhotoWork[] = [
     ],
   },
   {
-    id: 'weather-theatres',
+    id: 'series-3',
     indexNumber: '03',
     seriesLabel: 'SERIES 3',
-    seriesTitle: 'WEATHER THEATRES',
-    printTitle: 'BARBICAN SHADOW, EC2',
+    seriesTitle: 'WOODLAND STUDY',
+    printTitle: 'RED HANDS TEE, WOODLAND',
     editionNumber: 'EDITION 04 / 25',
     year: '©2021',
-    location: 'Barbican Estate, London',
-    image: '/src/assets/images/photo_trench_shadow_1796180045208.jpg',
-    alt: 'Series 3: Person in brown leather coat casting sharp diagonal shadow',
-    cameraSpecs: 'Leica M6 · 28mm Elmarit · Kodak Portra 160 · f/5.6 · 1/250s',
+    location: 'Lookbook Series 03',
+    image: '/src/assets/images/series_3_graphic_dscf2490.jpg',
+    alt: 'Series 3: Portrait of a model in a black graphic tee with red illustrated hands in woodland',
+    cameraSpecs: 'Editorial Lookbook Capture · Series 03',
     paperStock:
-      'Signed & numbered Hahnemühle Photo Rag 308gsm archival pigment print.',
+      'Signed & numbered Hahnemühle Photo Rag 308gsm archival print.',
     curatorialNote:
-      'Brutalist concrete terraces act as a stage floor for sudden cloud breaks and elongated late-afternoon geometry.',
+      'Deep forest canopy highlights the crimson chest artwork on heavyweight matte black jersey.',
     status: 'BOTH',
     sizes: [
       { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
@@ -144,21 +158,22 @@ export const SERIES_WORKS: PhotoWork[] = [
     ],
   },
   {
-    id: 'crosswalk',
+    id: 'series-4',
     indexNumber: '04',
     seriesLabel: 'SERIES 4',
-    seriesTitle: 'CROSSWALK',
-    printTitle: 'ORANGE HOODIE, LONDON',
+    seriesTitle: 'UNWRITTEN OTK',
+    printTitle: 'UNWRITTEN RINGER EDITION',
     editionNumber: 'EDITION 01 / 25',
     year: '©2021',
-    location: 'Oxford Circus, London',
-    image: '/src/assets/images/photo_orange_hoodie_1796180045847.jpg',
-    alt: 'Series 4: Person in burnt-orange hoodie sitting by crosswalk',
-    cameraSpecs: 'Leica M6 · 35mm Summicron · Kodak Portra 400 · f/2.8 · 1/125s',
+    location: 'Lookbook Series 04 · On Sale',
+    image: '/src/assets/images/edition_onsale_img0450.jpg',
+    galleryImage: '/src/assets/images/series_4_unwritten_img0385.jpg',
+    alt: 'Series 4: Two models wearing white navy-trimmed Unwritten ringer tees',
+    cameraSpecs: 'Editorial Lookbook Capture · Series 04',
     paperStock:
-      'Signed & numbered Hahnemühle Photo Rag 308gsm archival pigment print.',
+      'Signed & numbered Hahnemühle Photo Rag 308gsm archival print.',
     curatorialNote:
-      'A still moment at dusk beside painted crossing lines, anchored by burnt-orange fabric against slate asphalt.',
+      'Twin Unwritten ringer tees photographed across outdoor concrete steps and neighbourhood courts.',
     status: 'BOTH',
     sizes: [
       { label: '50×70', dimensionsCm: '50 × 70 cm', priceGbp: 240 },
@@ -169,27 +184,28 @@ export const SERIES_WORKS: PhotoWork[] = [
 
 export const FEATURED_ON_SALE_WORK = SERIES_WORKS[3];
 export const HERO_SCARF_WORK = SERIES_WORKS[0];
+export const HERO_NIGHT_WORK = SERIES_WORKS[2];
 export const HERO_CROSSWALK_WORK = SERIES_WORKS[3];
 
 export const DEFAULT_STORE_DATA: StoreData = {
   products: SERIES_WORKS,
   heroMedia: {
-    profileImage: HERO_PROFILE_IMAGE.image,
-    profileTitle: HERO_PROFILE_IMAGE.printTitle,
-    profileAlt: HERO_PROFILE_IMAGE.alt,
-    rightCardImage: HERO_CROSSWALK_WORK.image,
-    rightCardTitle: HERO_CROSSWALK_WORK.printTitle,
-    rightCardAlt: HERO_CROSSWALK_WORK.alt,
-    leftPortraitImage: HERO_SCARF_WORK.image,
-    leftPortraitTitle: HERO_SCARF_WORK.printTitle,
-    leftPortraitAlt: HERO_SCARF_WORK.alt,
+    profileImage: SERIES_WORKS[0].image,
+    profileTitle: SERIES_WORKS[0].printTitle,
+    profileAlt: SERIES_WORKS[0].alt,
+    rightCardImage: FEATURED_ON_SALE_WORK.image,
+    rightCardTitle: FEATURED_ON_SALE_WORK.printTitle,
+    rightCardAlt: FEATURED_ON_SALE_WORK.alt,
+    leftPortraitImage: HERO_NIGHT_WORK.image,
+    leftPortraitTitle: HERO_NIGHT_WORK.printTitle,
+    leftPortraitAlt: HERO_NIGHT_WORK.alt,
   },
   promoPopup: {
     enabled: true,
     position: 'bottom-right',
     targetWorkId: FEATURED_ON_SALE_WORK.id,
     badgeText: 'EDITION AVAILABLE & PRE-ORDER',
-    headline: 'Signed London archival prints open for reservation.',
+    headline: 'Unwritten OTK Edition open for purchase and pre-order.',
     ctaLabel: 'VIEW EDITION',
   },
   orderEmail: 'abelagaphe@gmail.com',

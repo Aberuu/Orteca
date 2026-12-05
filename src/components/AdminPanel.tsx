@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   HeroMediaConfig,
+  ImageCrop,
   PhotoWork,
   PrintSizeOption,
   ProductSaleStatus,
@@ -26,6 +27,7 @@ import {
   uploadImageFile,
 } from '../lib/storeApi';
 import { EditorialImage } from './EditorialImage';
+import { PhotoCropEditor } from './PhotoCropEditor';
 
 interface AdminPanelProps {
   storeData: StoreData;
@@ -46,33 +48,37 @@ const HERO_SLOT_DEFS: {
   keyPrefix: 'profile' | 'rightCard' | 'leftPortrait';
   heading: string;
   helper: string;
-  imageField: keyof HeroMediaConfig;
-  titleField: keyof HeroMediaConfig;
-  altField: keyof HeroMediaConfig;
+  imageField: 'profileImage' | 'rightCardImage' | 'leftPortraitImage';
+  titleField: 'profileTitle' | 'rightCardTitle' | 'leftPortraitTitle';
+  altField: 'profileAlt' | 'rightCardAlt' | 'leftPortraitAlt';
+  cropField: 'profileCrop' | 'rightCardCrop' | 'leftPortraitCrop';
 }[] = [
   {
     keyPrefix: 'leftPortrait',
-    heading: 'Hero Kiri (Potret Besar)',
-    helper: 'Foto potret utama di sisi kiri bawah bagian Hero (Section 1).',
+    heading: 'Hero Depan Utama (Tegak Tengah)',
+    helper: 'Foto potret utama paling depan pada tumpukan tengah bagian Hero (Section 1).',
     imageField: 'leftPortraitImage',
     titleField: 'leftPortraitTitle',
     altField: 'leftPortraitAlt',
+    cropField: 'leftPortraitCrop',
   },
   {
     keyPrefix: 'rightCard',
-    heading: 'Hero Kanan Atas (Kartu Utama)',
-    helper: 'Foto besar pada cluster kanan atas Hero.',
+    heading: 'Hero Belakang Kanan (Miring +8deg)',
+    helper: 'Foto kartu kedua yang miring di sebelah kanan belakang tumpukan Hero.',
     imageField: 'rightCardImage',
     titleField: 'rightCardTitle',
     altField: 'rightCardAlt',
+    cropField: 'rightCardCrop',
   },
   {
     keyPrefix: 'profile',
-    heading: 'Hero Kanan Atas (Kartu Kecil Depan)',
-    helper: 'Foto kecil yang bertumpuk di depan cluster kanan atas Hero.',
+    heading: 'Hero Belakang Atas (Miring -7deg)',
+    helper: 'Foto kartu paling belakang yang miring sedikit ke kiri atas tumpukan Hero.',
     imageField: 'profileImage',
     titleField: 'profileTitle',
     altField: 'profileAlt',
+    cropField: 'profileCrop',
   },
 ];
 
@@ -271,6 +277,7 @@ export function AdminPanel({
 
   const [draft, setDraft] = useState<StoreData>(storeData);
   const [activeTab, setActiveTab] = useState<AdminTab>('products');
+  const [cropMode, setCropMode] = useState<'edition' | 'gallery'>('edition');
   const [selectedProductId, setSelectedProductId] = useState<string>(
     storeData.products[0]?.id ?? ''
   );
@@ -857,6 +864,82 @@ export function AdminPanel({
                       />
                     )}
                   </div>
+
+                  <div className="border border-[#242424] bg-[#090909] p-4 flex flex-col gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h4 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                          ATUR CROP &amp; POSISI FOTO (PREVIEW REAL WEBSITE)
+                        </h4>
+                        <p className="text-[12px] text-[#A3A3A3] mt-0.5">
+                          Sesuaikan posisi wajah dan zoom secara terpisah untuk Section Edition (Gambar 1) dan Galeri 4 Kolom (Gambar 2).
+                        </p>
+                      </div>
+
+                      <div
+                        role="tablist"
+                        aria-label="Pilih preview crop section website"
+                        className="flex flex-wrap items-center gap-2"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={cropMode === 'edition'}
+                          onClick={() => setCropMode('edition')}
+                          className={`min-h-[44px] px-3 border font-mono text-[10px] uppercase tracking-[0.4px] transition-colors ${
+                            cropMode === 'edition'
+                              ? 'border-[#5C85C7] bg-[#234B8A] text-[#F5F5F5]'
+                              : 'border-[#262626] bg-[#121212] text-[#A3A3A3] hover:text-[#F5F5F5]'
+                          }`}
+                        >
+                          GAMBAR 1: SECTION EDITION
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={cropMode === 'gallery'}
+                          onClick={() => setCropMode('gallery')}
+                          className={`min-h-[44px] px-3 border font-mono text-[10px] uppercase tracking-[0.4px] transition-colors ${
+                            cropMode === 'gallery'
+                              ? 'border-[#5C85C7] bg-[#234B8A] text-[#F5F5F5]'
+                              : 'border-[#262626] bg-[#121212] text-[#A3A3A3] hover:text-[#F5F5F5]'
+                          }`}
+                        >
+                          GAMBAR 2: SECTION GALLERY (4 KOLOM)
+                        </button>
+                      </div>
+                    </div>
+
+                    <PhotoCropEditor
+                      mode={cropMode}
+                      imageSrc={
+                        cropMode === 'edition'
+                          ? selectedProduct.image
+                          : selectedProduct.galleryImage || selectedProduct.image
+                      }
+                      imageAlt={selectedProduct.alt}
+                      fallbackTitle={
+                        cropMode === 'edition'
+                          ? selectedProduct.printTitle
+                          : selectedProduct.seriesTitle
+                      }
+                      crop={
+                        cropMode === 'edition'
+                          ? selectedProduct.editionCrop
+                          : selectedProduct.galleryCrop
+                      }
+                      product={selectedProduct}
+                      siblingProducts={draft.products}
+                      onChange={(nextCrop: ImageCrop) =>
+                        updateProduct(selectedProduct.id, (w) => ({
+                          ...w,
+                          ...(cropMode === 'edition'
+                            ? { editionCrop: nextCrop }
+                            : { galleryCrop: nextCrop }),
+                        }))
+                      }
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1081,6 +1164,22 @@ export function AdminPanel({
                     updateDraft((prev) => ({
                       ...prev,
                       heroMedia: { ...prev.heroMedia, [slot.imageField]: url },
+                    }))
+                  }
+                />
+
+                <PhotoCropEditor
+                  mode="hero"
+                  imageSrc={draft.heroMedia[slot.imageField]}
+                  imageAlt={draft.heroMedia[slot.altField]}
+                  fallbackTitle={draft.heroMedia[slot.titleField]}
+                  crop={draft.heroMedia[slot.cropField]}
+                  heroTitle={draft.heroMedia[slot.titleField]}
+                  isFrontHeroCard={slot.keyPrefix === 'leftPortrait'}
+                  onChange={(nextCrop: ImageCrop) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      heroMedia: { ...prev.heroMedia, [slot.cropField]: nextCrop },
                     }))
                   }
                 />

@@ -1,18 +1,22 @@
-import { useEffect, useState } from 'react';
+import { CSSProperties, useEffect, useState } from 'react';
 import { Camera } from 'lucide-react';
 
 interface EditorialImageProps {
   src: string;
   alt: string;
   className?: string;
+  style?: CSSProperties;
   fallbackTitle?: string;
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
 export function EditorialImage({
   src,
   alt,
   className = '',
+  style,
   fallbackTitle,
+  fetchPriority,
 }: EditorialImageProps) {
   const [hasError, setHasError] = useState(false);
 
@@ -40,8 +44,10 @@ export function EditorialImage({
     <img
       src={src}
       alt={alt}
+      fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}
+      style={style}
       className={className}
     />
   );
