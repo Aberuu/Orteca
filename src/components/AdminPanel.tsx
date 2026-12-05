@@ -869,10 +869,10 @@ export function AdminPanel({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h4 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
-                          ATUR CROP &amp; POSISI FOTO (PREVIEW REAL WEBSITE)
+                          ATUR CROP &amp; POSISI FOTO (PREVIEW 1:1 WEBSITE)
                         </h4>
                         <p className="text-[12px] text-[#A3A3A3] mt-0.5">
-                          Sesuaikan posisi wajah dan zoom secara terpisah untuk Section Edition (Gambar 1) dan Galeri 4 Kolom (Gambar 2).
+                          Geser langsung foto atau atur Zoom agar tampilan pas di website untuk Section Edition (Gambar 1) dan Galeri 4 Kolom (Gambar 2).
                         </p>
                       </div>
 

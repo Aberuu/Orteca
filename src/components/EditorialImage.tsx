@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useState } from 'react';
+import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
 
 interface EditorialImageProps {
@@ -8,6 +8,7 @@ interface EditorialImageProps {
   style?: CSSProperties;
   fallbackTitle?: string;
   fetchPriority?: 'high' | 'low' | 'auto';
+  onImageLoad?: (dimensions: { width: number; height: number }) => void;
 }
 
 export function EditorialImage({
@@ -17,12 +18,29 @@ export function EditorialImage({
   style,
   fallbackTitle,
   fetchPriority,
+  onImageLoad,
 }: EditorialImageProps) {
   const [hasError, setHasError] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const onImageLoadRef = useRef(onImageLoad);
+  onImageLoadRef.current = onImageLoad;
 
-  // Clear previous image error state when admin swaps the photo source.
+  // Clear previous image error state and notify cached dimensions when source updates.
   useEffect(() => {
     setHasError(false);
+    const img = imgRef.current;
+    if (
+      onImageLoadRef.current &&
+      img &&
+      img.complete &&
+      img.naturalWidth > 0 &&
+      img.naturalHeight > 0
+    ) {
+      onImageLoadRef.current({
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+      });
+    }
   }, [src]);
 
   if (hasError) {
@@ -42,10 +60,23 @@ export function EditorialImage({
 
   return (
     <img
+      ref={imgRef}
       src={src}
       alt={alt}
       fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
+      onLoad={(e) => {
+        if (
+          onImageLoadRef.current &&
+          e.currentTarget.naturalWidth > 0 &&
+          e.currentTarget.naturalHeight > 0
+        ) {
+          onImageLoadRef.current({
+            width: e.currentTarget.naturalWidth,
+            height: e.currentTarget.naturalHeight,
+          });
+        }
+      }}
       onError={() => setHasError(true)}
       style={style}
       className={className}

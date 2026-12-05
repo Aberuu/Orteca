@@ -69,3 +69,63 @@ export function getCropImageStyle(
     objectPosition: `${resolved.x}% ${resolved.y}%`,
   };
 }
+
+export interface CropPanMetrics {
+  canPanX: boolean;
+  canPanY: boolean;
+  maxPanX: number;
+  maxPanY: number;
+}
+
+export function getCropPanMetrics(
+  containerWidth: number,
+  containerHeight: number,
+  naturalWidth: number,
+  naturalHeight: number,
+  zoom: number
+): CropPanMetrics {
+  if (
+    containerWidth <= 0 ||
+    containerHeight <= 0 ||
+    naturalWidth <= 0 ||
+    naturalHeight <= 0
+  ) {
+    return {
+      canPanX: true,
+      canPanY: true,
+      maxPanX: containerWidth > 0 ? containerWidth : 300,
+      maxPanY: containerHeight > 0 ? containerHeight : 300,
+    };
+  }
+
+  const safeZoom = clampNumber(zoom, CROP_MIN_ZOOM, CROP_MAX_ZOOM, 1, 2);
+  const coverScale = Math.max(containerWidth / naturalWidth, containerHeight / naturalHeight);
+  const renderedWidth = naturalWidth * coverScale * safeZoom;
+  const renderedHeight = naturalHeight * coverScale * safeZoom;
+
+  const maxPanX = Math.max(0, renderedWidth - containerWidth);
+  const maxPanY = Math.max(0, renderedHeight - containerHeight);
+
+  return {
+    canPanX: maxPanX > 2,
+    canPanY: maxPanY > 2,
+    maxPanX,
+    maxPanY,
+  };
+}
+
+export function formatAspectRatioLabel(aspect: number): string {
+  if (!Number.isFinite(aspect) || aspect <= 0) {
+    return '16:10';
+  }
+  if (Math.abs(aspect - 16 / 9) < 0.05) {
+    return '16:9';
+  }
+  if (Math.abs(aspect - 16 / 10) < 0.05) {
+    return '16:10';
+  }
+  if (Math.abs(aspect - 4 / 3) < 0.05) {
+    return '4:3';
+  }
+  return `${aspect.toFixed(2)}:1`;
+}
