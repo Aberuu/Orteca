@@ -18,6 +18,37 @@ import {
 } from './data/portfolio';
 import { fetchStoreData } from './lib/storeApi';
 
+const STORE_CACHE_KEY = 'orteca_store_cache_v1';
+
+function readCachedStore(): StoreData | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STORE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoreData>;
+    if (
+      parsed &&
+      Array.isArray(parsed.products) &&
+      parsed.heroMedia &&
+      parsed.promoPopup
+    ) {
+      return parsed as StoreData;
+    }
+  } catch {
+    // Ignore corrupted cache and fall back to network fetch.
+  }
+  return null;
+}
+
+function writeCachedStore(data: StoreData): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORE_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota errors.
+  }
+}
+
 function checkIsAdminLocation(): boolean {
   if (typeof window === 'undefined') return false;
   return (
@@ -28,12 +59,21 @@ function checkIsAdminLocation(): boolean {
 }
 
 export default function App() {
-  const [storeData, setStoreData] = useState<StoreData>(DEFAULT_STORE_DATA);
+  const [initialCache] = useState<StoreData | null>(() => readCachedStore());
+  const [storeData, setStoreData] = useState<StoreData>(
+    () => initialCache ?? DEFAULT_STORE_DATA
+  );
+  const [isStoreReady, setIsStoreReady] = useState<boolean>(
+    () => initialCache !== null
+  );
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(
     checkIsAdminLocation
   );
   const [selectedEditionWorkId, setSelectedEditionWorkId] = useState<string>(
-    FEATURED_ON_SALE_WORK.id
+    () =>
+      initialCache?.products.some((p) => p.id === FEATURED_ON_SALE_WORK.id)
+        ? FEATURED_ON_SALE_WORK.id
+        : initialCache?.products[0]?.id ?? FEATURED_ON_SALE_WORK.id
   );
   const [lightboxWork, setLightboxWork] = useState<PhotoWork | null>(null);
   const [bagOpen, setBagOpen] = useState(false);
@@ -46,14 +86,18 @@ export default function App() {
     fetchStoreData()
       .then((remoteStore) => {
         if (cancelled) return;
+        writeCachedStore(remoteStore);
         setStoreData(remoteStore);
         setSelectedEditionWorkId((prevId) => {
           const exists = remoteStore.products.some((p) => p.id === prevId);
           return exists ? prevId : remoteStore.products[0]?.id ?? '';
         });
+        setIsStoreReady(true);
       })
       .catch(() => {
-        // Keep bundled default catalog when static preview runs without Express backend.
+        if (cancelled) return;
+        // Keep bundled default catalog when static preview runs without backend.
+        setIsStoreReady(true);
       });
     return () => {
       cancelled = true;
@@ -143,11 +187,16 @@ export default function App() {
     scrollToEditionWithWork(work);
   };
 
+  if (!isStoreReady) {
+    return <div className="min-h-screen bg-[#090909]" aria-busy="true" />;
+  }
+
   if (isAdminRoute) {
     return (
       <AdminPanel
         storeData={storeData}
         onStoreUpdated={(next) => {
+          writeCachedStore(next);
           setStoreData(next);
           setSelectedEditionWorkId((prevId) => {
             const exists = next.products.some((p) => p.id === prevId);
