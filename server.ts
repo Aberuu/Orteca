@@ -1,7 +1,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import express, { NextFunction, Request, Response } from 'express';
-import { createApiApp, UPLOADS_DIR } from './src/server/app';
+import { createApiApp, UPLOADS_DIR } from './src/server/app.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST?.trim();

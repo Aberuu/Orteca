@@ -16,8 +16,8 @@ import {
   ProductSaleStatus,
   PromoPopupConfig,
   StoreData,
-} from '../data/portfolio';
-import { clampCrop } from '../lib/imageCrop';
+} from '../data/portfolio.js';
+import { clampCrop } from '../lib/imageCrop.js';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();

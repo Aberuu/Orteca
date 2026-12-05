@@ -1,11 +1,11 @@
-import { ImageCrop } from '../lib/imageCrop';
+import { ImageCrop } from '../lib/imageCrop.js';
 
 export {
   DEFAULT_EDITION_CROP,
   DEFAULT_GALLERY_CROP,
   DEFAULT_HERO_CROP,
-} from '../lib/imageCrop';
-export type { ImageCrop } from '../lib/imageCrop';
+} from '../lib/imageCrop.js';
+export type { ImageCrop } from '../lib/imageCrop.js';
 
 export type ProductSaleStatus = 'BOTH' | 'ON_SALE' | 'PRE_ORDER' | 'SOLD_OUT';
 
