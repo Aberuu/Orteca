@@ -59,7 +59,28 @@ const STORE_FILE = path.join(DATA_DIR, 'store.json');
 const SECRET_FILE = path.join(DATA_DIR, '.session-secret');
 const REDIS_STORE_KEY = 'orteca:store';
 const COOKIE_NAME = 'orteca_admin_session';
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_ADMIN_SESSION_TTL_MS = 45 * 60 * 1000;
+
+function resolveAdminSessionTtlMs(): number {
+  const rawMs = process.env.ADMIN_SESSION_TTL_MS?.trim();
+  if (rawMs) {
+    const parsedMs = Number(rawMs);
+    if (Number.isFinite(parsedMs) && parsedMs >= 1000) {
+      return Math.min(MAX_ADMIN_SESSION_TTL_MS, Math.round(parsedMs));
+    }
+  }
+  const rawMinutes = process.env.ADMIN_SESSION_TTL_MINUTES?.trim();
+  if (rawMinutes) {
+    const parsedMin = Number(rawMinutes);
+    if (Number.isFinite(parsedMin) && parsedMin >= 1) {
+      return Math.min(
+        MAX_ADMIN_SESSION_TTL_MS,
+        Math.round(parsedMin * 60 * 1000)
+      );
+    }
+  }
+  return MAX_ADMIN_SESSION_TTL_MS;
+}
 const MAX_UPLOAD_BYTES = IS_VERCEL ? 3 * 1024 * 1024 : 8 * 1024 * 1024;
 const MAX_PROOF_BYTES = IS_VERCEL
   ? Math.round(2.5 * 1024 * 1024)
@@ -139,11 +160,26 @@ function safeEqualStrings(a: string, b: string): boolean {
   return crypto.timingSafeEqual(sha256Buffer(a), sha256Buffer(b));
 }
 
-function signSessionToken(secret: string): string {
+interface VerifiedAdminSession {
+  authenticated: true;
+  expiresAt: number;
+}
+
+function signSessionToken(
+  secret: string,
+  ttlMs: number
+): { token: string; expiresAt: number } {
+  const now = Date.now();
+  const effectiveTtlMs = Math.min(
+    MAX_ADMIN_SESSION_TTL_MS,
+    Math.max(1000, ttlMs)
+  );
+  const expiresAt = now + effectiveTtlMs;
   const payload = Buffer.from(
     JSON.stringify({
       role: 'admin',
-      exp: Date.now() + SESSION_TTL_MS,
+      iat: now,
+      exp: expiresAt,
     }),
     'utf8'
   ).toString('base64url');
@@ -151,16 +187,17 @@ function signSessionToken(secret: string): string {
     .createHmac('sha256', secret)
     .update(payload)
     .digest('base64url');
-  return `${payload}.${sig}`;
+  return { token: `${payload}.${sig}`, expiresAt };
 }
 
-function verifySessionToken(
+function parseSessionToken(
   token: string | undefined,
-  secret: string
-): boolean {
-  if (!token) return false;
+  secret: string,
+  maxTtlMs: number
+): VerifiedAdminSession | null {
+  if (!token) return null;
   const parts = token.split('.');
-  if (parts.length !== 2) return false;
+  if (parts.length !== 2) return null;
   const [payloadB64, sigB64] = parts;
   const expectedSig = crypto
     .createHmac('sha256', secret)
@@ -169,20 +206,28 @@ function verifySessionToken(
 
   const sigBuf = Buffer.from(sigB64, 'utf8');
   const expectedBuf = Buffer.from(expectedSig, 'utf8');
-  if (sigBuf.length !== expectedBuf.length) return false;
-  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return false;
+  if (sigBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
 
   try {
     const parsed = JSON.parse(
       Buffer.from(payloadB64, 'base64url').toString('utf8')
     ) as { role?: string; exp?: number };
-    return (
-      parsed.role === 'admin' &&
-      typeof parsed.exp === 'number' &&
-      parsed.exp > Date.now()
-    );
+    const now = Date.now();
+    if (
+      parsed.role !== 'admin' ||
+      typeof parsed.exp !== 'number' ||
+      !Number.isFinite(parsed.exp)
+    ) {
+      return null;
+    }
+    // Reject expired tokens and legacy 24h tokens that exceed the 45-minute cap.
+    if (parsed.exp <= now || parsed.exp - now > maxTtlMs + 5000) {
+      return null;
+    }
+    return { authenticated: true, expiresAt: parsed.exp };
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -653,20 +698,35 @@ function hasValidImageSignature(buf: Buffer, mimeType: string): boolean {
 export function createApiApp(): Express {
   const sessionSecret = getSessionSecret();
   const adminPassword = getAdminPassword();
+  const sessionTtlMs = resolveAdminSessionTtlMs();
+  const sessionTtlSeconds = Math.max(1, Math.ceil(sessionTtlMs / 1000));
 
   const app = express();
   app.use(express.json({ limit: '15mb' }));
 
-  const isAuthenticated = (req: Request): boolean => {
+  const getAdminSession = (req: Request): VerifiedAdminSession | null => {
     const cookies = parseCookies(req.headers.cookie);
-    return verifySessionToken(cookies[COOKIE_NAME], sessionSecret);
+    return parseSessionToken(cookies[COOKIE_NAME], sessionSecret, sessionTtlMs);
+  };
+
+  const buildCookieFlags = (req: Request, maxAgeSeconds: number): string => {
+    const isSecure =
+      req.secure || req.headers['x-forwarded-proto'] === 'https';
+    const parts = [
+      'HttpOnly',
+      'Path=/',
+      'SameSite=Lax',
+      `Max-Age=${maxAgeSeconds}`,
+    ];
+    if (isSecure) parts.push('Secure');
+    return parts.join('; ');
   };
 
   const requireAdmin = (req: Request, res: Response, next: NextFunction) => {
-    if (!isAuthenticated(req)) {
-      res
-        .status(401)
-        .json({ error: 'Unauthorized. Silakan login terlebih dahulu.' });
+    if (!getAdminSession(req)) {
+      res.status(401).json({
+        error: 'Sesi admin berakhir atau belum login. Silakan login kembali.',
+      });
       return;
     }
     next();
@@ -683,7 +743,31 @@ export function createApiApp(): Express {
   });
 
   app.get('/api/admin/session', (req, res) => {
-    res.json({ authenticated: isAuthenticated(req) });
+    const cookies = parseCookies(req.headers.cookie);
+    const session = parseSessionToken(
+      cookies[COOKIE_NAME],
+      sessionSecret,
+      sessionTtlMs
+    );
+    if (!session) {
+      if (cookies[COOKIE_NAME]) {
+        res.setHeader(
+          'Set-Cookie',
+          `${COOKIE_NAME}=; ${buildCookieFlags(req, 0)}`
+        );
+      }
+      res.json({
+        authenticated: false,
+        expiresAt: null,
+        ttlSeconds: sessionTtlSeconds,
+      });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      expiresAt: session.expiresAt,
+      ttlSeconds: sessionTtlSeconds,
+    });
   });
 
   app.post('/api/admin/login', (req, res) => {
@@ -693,27 +777,24 @@ export function createApiApp(): Express {
       res.status(401).json({ error: 'Password admin tidak sesuai.' });
       return;
     }
-    const token = signSessionToken(sessionSecret);
-    const isSecure =
-      req.secure || req.headers['x-forwarded-proto'] === 'https';
-    const cookieParts = [
-      `${COOKIE_NAME}=${encodeURIComponent(token)}`,
-      'HttpOnly',
-      'Path=/',
-      'SameSite=Lax',
-      `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`,
-    ];
-    if (isSecure) cookieParts.push('Secure');
-    res.setHeader('Set-Cookie', cookieParts.join('; '));
-    res.json({ authenticated: true });
-  });
-
-  app.post('/api/admin/logout', (_req, res) => {
+    const { token, expiresAt } = signSessionToken(sessionSecret, sessionTtlMs);
     res.setHeader(
       'Set-Cookie',
-      `${COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`
+      `${COOKIE_NAME}=${encodeURIComponent(token)}; ${buildCookieFlags(req, sessionTtlSeconds)}`
     );
-    res.json({ authenticated: false });
+    res.json({
+      authenticated: true,
+      expiresAt,
+      ttlSeconds: sessionTtlSeconds,
+    });
+  });
+
+  app.post('/api/admin/logout', (req, res) => {
+    res.setHeader(
+      'Set-Cookie',
+      `${COOKIE_NAME}=; ${buildCookieFlags(req, 0)}`
+    );
+    res.json({ authenticated: false, expiresAt: null });
   });
 
   app.put('/api/admin/store', requireAdmin, async (req, res) => {

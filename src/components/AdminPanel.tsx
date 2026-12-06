@@ -1,4 +1,11 @@
-import { ChangeEvent, FormEvent, useEffect, useId, useState } from 'react';
+import {
+  ChangeEvent,
+  FormEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+} from 'react';
 import {
   ArrowLeft,
   ChevronDown,
@@ -35,6 +42,7 @@ import {
   fetchAdminOrders,
   loginAdmin,
   logoutAdmin,
+  onAdminSessionExpired,
   resetStoreData,
   saveStoreData,
   uploadImageFile,
@@ -51,6 +59,16 @@ interface AdminPanelProps {
 }
 
 type AdminTab = 'products' | 'hero' | 'popup' | 'orders';
+
+const SESSION_WARNING_THRESHOLD_MS = 5 * 60 * 1000;
+const DEFAULT_MAX_SESSION_MINUTES = 45;
+
+function formatSessionCountdown(ms: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
 
 const STATUS_OPTIONS: { value: ProductSaleStatus; label: string }[] = [
   { value: 'BOTH', label: 'Ready & Pre-Order (ORDER NOW + PRE-ORDER)' },
@@ -283,6 +301,14 @@ export function AdminPanel({
 }: AdminPanelProps) {
   const [authChecking, setAuthChecking] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
+  const [sessionTtlMinutes, setSessionTtlMinutes] = useState<number>(
+    DEFAULT_MAX_SESSION_MINUTES
+  );
+  const [remainingMs, setRemainingMs] = useState<number>(0);
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState<
+    string | null
+  >(null);
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -302,18 +328,45 @@ export function AdminPanel({
   const [confirmReset, setConfirmReset] = useState(false);
   const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
 
+  const lockExpiredSession = useCallback(
+    (reason?: string) => {
+      setAuthenticated(false);
+      setSessionExpiresAt(null);
+      setRemainingMs(0);
+      setPendingOrdersCount(0);
+      setConfirmReset(false);
+      setIsDirty(false);
+      setDraft(storeData);
+      setFeedback(null);
+      setSessionExpiredNotice(
+        reason ||
+          `Sesi admin berakhir setelah batas maksimal ${sessionTtlMinutes} menit. Silakan login kembali.`
+      );
+    },
+    [sessionTtlMinutes, storeData]
+  );
+
   useEffect(() => {
     let cancelled = false;
     checkAdminSession()
-      .then((ok) => {
-        if (!cancelled) {
-          setAuthenticated(ok);
-          setAuthChecking(false);
-        }
+      .then((status) => {
+        if (cancelled) return;
+        const mins = Math.max(1, Math.round(status.ttlSeconds / 60));
+        setSessionTtlMinutes(mins);
+        setAuthenticated(status.authenticated);
+        setSessionExpiresAt(status.expiresAt);
+        setRemainingMs(
+          status.authenticated && status.expiresAt
+            ? Math.max(0, status.expiresAt - Date.now())
+            : 0
+        );
+        setAuthChecking(false);
       })
       .catch(() => {
         if (!cancelled) {
           setAuthenticated(false);
+          setSessionExpiresAt(null);
+          setRemainingMs(0);
           setAuthChecking(false);
         }
       });
@@ -321,6 +374,58 @@ export function AdminPanel({
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    return onAdminSessionExpired((message) => {
+      lockExpiredSession(message);
+    });
+  }, [lockExpiredSession]);
+
+  useEffect(() => {
+    if (!authenticated || sessionExpiresAt === null) return;
+
+    const tick = () => {
+      const left = sessionExpiresAt - Date.now();
+      if (left <= 0) {
+        void logoutAdmin().catch(() => {});
+        lockExpiredSession(
+          `Sesi admin berakhir setelah batas maksimal ${sessionTtlMinutes} menit. Silakan login kembali.`
+        );
+        return;
+      }
+      setRemainingMs(left);
+    };
+
+    tick();
+    const timerId = window.setInterval(tick, 500);
+
+    const syncWithServer = () => {
+      if (document.visibilityState === 'hidden') return;
+      checkAdminSession()
+        .then((status) => {
+          if (!status.authenticated) {
+            lockExpiredSession(
+              `Sesi admin berakhir setelah batas maksimal ${sessionTtlMinutes} menit. Silakan login kembali.`
+            );
+            return;
+          }
+          if (status.expiresAt !== null) {
+            setSessionExpiresAt(status.expiresAt);
+            setRemainingMs(Math.max(0, status.expiresAt - Date.now()));
+          }
+        })
+        .catch(() => {});
+    };
+
+    document.addEventListener('visibilitychange', syncWithServer);
+    window.addEventListener('focus', syncWithServer);
+
+    return () => {
+      window.clearInterval(timerId);
+      document.removeEventListener('visibilitychange', syncWithServer);
+      window.removeEventListener('focus', syncWithServer);
+    };
+  }, [authenticated, sessionExpiresAt, sessionTtlMinutes, lockExpiredSession]);
 
   useEffect(() => {
     if (!authenticated) {
@@ -360,10 +465,18 @@ export function AdminPanel({
     e.preventDefault();
     if (!passwordInput.trim() || isLoggingIn) return;
     setLoginError(null);
+    setSessionExpiredNotice(null);
     setIsLoggingIn(true);
     try {
-      await loginAdmin(passwordInput);
+      const status = await loginAdmin(passwordInput);
+      const mins = Math.max(1, Math.round(status.ttlSeconds / 60));
+      setSessionTtlMinutes(mins);
       setAuthenticated(true);
+      setSessionExpiresAt(status.expiresAt);
+      setRemainingMs(
+        status.expiresAt ? Math.max(0, status.expiresAt - Date.now()) : 0
+      );
+      setFeedback(null);
       setPasswordInput('');
     } catch (err) {
       setLoginError(err instanceof Error ? err.message : 'Login gagal.');
@@ -375,6 +488,9 @@ export function AdminPanel({
   const handleLogout = async () => {
     await logoutAdmin();
     setAuthenticated(false);
+    setSessionExpiresAt(null);
+    setRemainingMs(0);
+    setSessionExpiredNotice(null);
     setFeedback(null);
   };
 
@@ -466,6 +582,15 @@ export function AdminPanel({
           </div>
 
           <form onSubmit={handleLogin} className="flex flex-col gap-4">
+            {sessionExpiredNotice && (
+              <p
+                role="status"
+                className="border border-[#FFB4AB]/60 bg-[#240B0D] px-3 py-2 text-[12px] leading-[18px] text-[#FFB4AB]"
+              >
+                {sessionExpiredNotice}
+              </p>
+            )}
+
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="admin-password"
@@ -481,7 +606,7 @@ export function AdminPanel({
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
                 placeholder="Masukkan password admin"
-                className="w-full min-h-[44px] bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[13px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
+                className="w-full min-h-[44px] bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[16px] sm:text-[13px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
               />
             </div>
 
@@ -503,7 +628,8 @@ export function AdminPanel({
             </button>
 
             <p className="text-[11px] leading-[17px] text-[#A3A3A3]">
-              Atur password kustom lewat variabel <code className="font-mono text-[#F5F5F5]">ADMIN_PASSWORD</code> di{' '}
+              Batas sesi login admin maksimal {sessionTtlMinutes} menit per sesi. Atur password kustom lewat variabel{' '}
+              <code className="font-mono text-[#F5F5F5]">ADMIN_PASSWORD</code> di{' '}
               <code className="font-mono text-[#F5F5F5]">.env.local</code>.
             </p>
           </form>
@@ -617,6 +743,12 @@ export function AdminPanel({
     ? getLowestPriceIdr(previewWork.sizes)
     : 0;
 
+  const isSessionExpiringSoon =
+    authenticated &&
+    sessionExpiresAt !== null &&
+    remainingMs > 0 &&
+    remainingMs <= SESSION_WARNING_THRESHOLD_MS;
+
   return (
     <div className="min-h-screen bg-[#090909] text-[#F5F5F5]">
       <header className="sticky top-0 z-30 border-b border-[#242424] bg-[#090909] px-4 sm:px-8 py-4">
@@ -641,6 +773,20 @@ export function AdminPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {sessionExpiresAt !== null && (
+              <span
+                aria-live="off"
+                data-testid="admin-session-timer"
+                title={`Sesi berakhir pukul ${new Date(sessionExpiresAt).toLocaleTimeString('id-ID')}`}
+                className={`min-h-[44px] inline-flex items-center px-3 font-mono text-[11px] uppercase tracking-[0.4px] tabular-nums border ${
+                  isSessionExpiringSoon
+                    ? 'border-[#FFB4AB]/70 bg-[#240B0D] text-[#FFB4AB]'
+                    : 'border-[#2C2C2C] bg-[#101010] text-[#C4C4C4]'
+                }`}
+              >
+                SESI {formatSessionCountdown(remainingMs)}
+              </span>
+            )}
             {isDirty && (
               <span className="font-mono text-[10px] uppercase tracking-[0.4px] text-[#5C85C7] border border-[#234B8A] px-2.5 py-2">
                 BELUM DISIMPAN
@@ -669,6 +815,31 @@ export function AdminPanel({
       </header>
 
       <main className="max-w-screen-xl mx-auto px-4 sm:px-8 py-6 flex flex-col gap-6">
+        {isSessionExpiringSoon && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="border border-[#FFB4AB]/60 bg-[#240B0D] px-4 py-3 text-[12px] sm:text-[13px] text-[#FFB4AB] flex flex-wrap items-center justify-between gap-3"
+          >
+            <span>
+              Sesi admin tersisa{' '}
+              <strong className="font-mono tabular-nums text-[#F5F5F5]">
+                {formatSessionCountdown(remainingMs)}
+              </strong>{' '}
+              (batas maksimal {sessionTtlMinutes} menit). Simpan perubahan Anda sebelum keluar otomatis.
+            </span>
+            {isDirty && (
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={isSaving}
+                className="min-h-[44px] px-3 border border-[#FFB4AB] text-[#F5F5F5] font-mono text-[11px] uppercase hover:bg-[#3A1418] transition-colors"
+              >
+                {isSaving ? 'MENYIMPAN...' : 'SIMPAN SEKARANG'}
+              </button>
+            )}
+          </div>
+        )}
         {feedback && (
           <div
             role="status"

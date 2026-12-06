@@ -32,6 +32,48 @@ async function parseErrorMessage(
   return fallback;
 }
 
+export interface AdminSessionStatus {
+  authenticated: boolean;
+  expiresAt: number | null;
+  ttlSeconds: number;
+}
+
+export class AdminSessionExpiredError extends Error {
+  constructor(message = 'Sesi admin telah berakhir. Silakan login kembali.') {
+    super(message);
+    this.name = 'AdminSessionExpiredError';
+  }
+}
+
+const DEFAULT_SESSION_TTL_SECONDS = 45 * 60;
+const sessionExpiredListeners = new Set<(message: string) => void>();
+
+export function onAdminSessionExpired(
+  listener: (message: string) => void
+): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
+async function throwAdminRequestError(
+  response: Response,
+  fallback: string
+): Promise<never> {
+  if (response.status === 401) {
+    const message = await parseErrorMessage(
+      response,
+      'Sesi admin telah berakhir. Silakan login kembali.'
+    );
+    for (const listener of sessionExpiredListeners) {
+      listener(message);
+    }
+    throw new AdminSessionExpiredError(message);
+  }
+  throw new Error(await parseErrorMessage(response, fallback));
+}
+
 export async function fetchStoreData(): Promise<StoreData> {
   const response = await fetch('/api/store', {
     credentials: 'same-origin',
@@ -45,16 +87,37 @@ export async function fetchStoreData(): Promise<StoreData> {
   return (await response.json()) as StoreData;
 }
 
-export async function checkAdminSession(): Promise<boolean> {
+export async function checkAdminSession(): Promise<AdminSessionStatus> {
   const response = await fetch('/api/admin/session', {
     credentials: 'same-origin',
   });
-  if (!response.ok) return false;
-  const data = (await response.json()) as { authenticated?: boolean };
-  return Boolean(data.authenticated);
+  if (!response.ok) {
+    return {
+      authenticated: false,
+      expiresAt: null,
+      ttlSeconds: DEFAULT_SESSION_TTL_SECONDS,
+    };
+  }
+  const data = (await response.json()) as {
+    authenticated?: boolean;
+    expiresAt?: number | null;
+    ttlSeconds?: number;
+  };
+  const authenticated = Boolean(data.authenticated);
+  return {
+    authenticated,
+    expiresAt:
+      authenticated && typeof data.expiresAt === 'number'
+        ? data.expiresAt
+        : null,
+    ttlSeconds:
+      typeof data.ttlSeconds === 'number' && data.ttlSeconds > 0
+        ? data.ttlSeconds
+        : DEFAULT_SESSION_TTL_SECONDS,
+  };
 }
 
-export async function loginAdmin(password: string): Promise<void> {
+export async function loginAdmin(password: string): Promise<AdminSessionStatus> {
   const response = await fetch('/api/admin/login', {
     method: 'POST',
     credentials: 'same-origin',
@@ -65,6 +128,23 @@ export async function loginAdmin(password: string): Promise<void> {
   if (!response.ok || !contentType.includes('application/json')) {
     throw new Error(await parseErrorMessage(response, 'Login admin gagal.'));
   }
+  const data = (await response.json()) as {
+    authenticated?: boolean;
+    expiresAt?: number | null;
+    ttlSeconds?: number;
+  };
+  const ttlSeconds =
+    typeof data.ttlSeconds === 'number' && data.ttlSeconds > 0
+      ? data.ttlSeconds
+      : DEFAULT_SESSION_TTL_SECONDS;
+  return {
+    authenticated: true,
+    expiresAt:
+      typeof data.expiresAt === 'number'
+        ? data.expiresAt
+        : Date.now() + ttlSeconds * 1000,
+    ttlSeconds,
+  };
 }
 
 export async function logoutAdmin(): Promise<void> {
@@ -82,8 +162,9 @@ export async function saveStoreData(store: StoreData): Promise<StoreData> {
     body: JSON.stringify(store),
   });
   if (!response.ok) {
-    throw new Error(
-      await parseErrorMessage(response, 'Gagal menyimpan perubahan ke server.')
+    await throwAdminRequestError(
+      response,
+      'Gagal menyimpan perubahan ke server.'
     );
   }
   return (await response.json()) as StoreData;
@@ -95,9 +176,7 @@ export async function resetStoreData(): Promise<StoreData> {
     credentials: 'same-origin',
   });
   if (!response.ok) {
-    throw new Error(
-      await parseErrorMessage(response, 'Gagal mereset data katalog.')
-    );
+    await throwAdminRequestError(response, 'Gagal mereset data katalog.');
   }
   return (await response.json()) as StoreData;
 }
@@ -140,8 +219,9 @@ export async function uploadImageFile(file: File): Promise<string> {
     }),
   });
   if (!response.ok) {
-    throw new Error(
-      await parseErrorMessage(response, 'Gagal mengunggah gambar ke server.')
+    await throwAdminRequestError(
+      response,
+      'Gagal mengunggah gambar ke server.'
     );
   }
   const payload = (await response.json()) as { url?: string };
@@ -323,8 +403,9 @@ export async function fetchAdminOrders(
     credentials: 'same-origin',
   });
   if (!response.ok) {
-    throw new Error(
-      await parseErrorMessage(response, 'Gagal memuat daftar pesanan admin.')
+    await throwAdminRequestError(
+      response,
+      'Gagal memuat daftar pesanan admin.'
     );
   }
   return (await response.json()) as AdminOrdersResponse;
@@ -350,9 +431,7 @@ export async function updateAdminOrder(
     }
   );
   if (!response.ok) {
-    throw new Error(
-      await parseErrorMessage(response, 'Gagal memperbarui status pesanan.')
-    );
+    await throwAdminRequestError(response, 'Gagal memperbarui status pesanan.');
   }
   const data = (await response.json()) as { order?: AdminOrderView };
   if (!data.order) {
