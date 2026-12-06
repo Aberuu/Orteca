@@ -81,6 +81,20 @@ export interface PromoPopupConfig {
   badgeText: string;
   headline: string;
   ctaLabel: string;
+  autoHideSeconds?: number;
+}
+
+export const DEFAULT_PROMO_AUTO_HIDE_SECONDS = 10;
+export const MIN_PROMO_AUTO_HIDE_SECONDS = 3;
+export const MAX_PROMO_AUTO_HIDE_SECONDS = 60;
+
+export function normalizePromoAutoHideSeconds(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return DEFAULT_PROMO_AUTO_HIDE_SECONDS;
+  return Math.min(
+    MAX_PROMO_AUTO_HIDE_SECONDS,
+    Math.max(MIN_PROMO_AUTO_HIDE_SECONDS, Math.round(num))
+  );
 }
 
 export interface StoreData {
@@ -346,6 +360,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
     badgeText: 'ARTICLE 04 · PRE-ORDER OPEN',
     headline: 'Unwritten by Others closing article 2026 is open for pre-order.',
     ctaLabel: 'VIEW ARTICLE',
+    autoHideSeconds: DEFAULT_PROMO_AUTO_HIDE_SECONDS,
   },
   orderEmail: 'abelagaphe@gmail.com',
   whatsappNumber: DEFAULT_WHATSAPP_NUMBER,
@@ -450,6 +465,9 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
       input.promoPopup.ctaLabel === 'VIEW EDITION'
         ? DEFAULT_STORE_DATA.promoPopup.ctaLabel
         : input.promoPopup.ctaLabel,
+    autoHideSeconds: normalizePromoAutoHideSeconds(
+      input.promoPopup.autoHideSeconds
+    ),
   };
 
   const resolveHeroTitle = (title: string, fallbackTitle: string) =>

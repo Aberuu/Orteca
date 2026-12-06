@@ -29,6 +29,7 @@ import {
   StoreData,
   getOptionPriceIdr,
   migrateLegacyStoreData,
+  normalizePromoAutoHideSeconds,
   normalizeWhatsappNumber,
 } from '../data/portfolio.js';
 import { clampCrop } from '../lib/imageCrop.js';
@@ -448,6 +449,7 @@ function normalizeStoreData(input: unknown): StoreData {
       defaults.promoPopup.ctaLabel,
       40
     ),
+    autoHideSeconds: normalizePromoAutoHideSeconds(rawPopup.autoHideSeconds),
   };
 
   const orderEmail = sanitizeText(raw.orderEmail, defaults.orderEmail, 160);

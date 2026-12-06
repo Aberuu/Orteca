@@ -36,6 +36,11 @@
     background-color: #090909;
     color: #F5F5F5;
     font-family: "DM Sans", sans-serif;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
   }
 
   * {
@@ -68,6 +73,10 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       transition-delay: 0ms !important;
+    }
+    .promo-popup-progress {
+      animation: none !important;
+      transform: scaleX(1) !important;
     }
   }
 }
@@ -186,19 +195,70 @@
   animation: editionTextFade 450ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-@keyframes promoPopupEnter {
+.promo-popup-card {
+  --promo-slide-offset: calc(100% + 2rem);
+  will-change: transform, opacity;
+}
+
+@media (min-width: 640px) {
+  .promo-popup-card[data-position="bottom-left"] {
+    --promo-slide-offset: calc(-100% - 2rem);
+  }
+}
+
+@keyframes promoPopupSlideIn {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translate3d(var(--promo-slide-offset), 0, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes promoPopupSlideOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--promo-slide-offset), 0, 0);
   }
 }
 
 .promo-popup-enter {
-  animation: promoPopupEnter 420ms cubic-bezier(0.32, 0.72, 0, 1);
+  animation: promoPopupSlideIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.promo-popup-exit {
+  animation: promoPopupSlideOut 380ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  pointer-events: none;
+}
+
+@keyframes promoProgressDrain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.promo-popup-progress {
+  transform-origin: left center;
+  animation: promoProgressDrain var(--promo-duration, 10000ms) linear 460ms both;
+}
+
+.promo-popup-card:focus-within .promo-popup-progress {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .promo-popup-card:hover .promo-popup-progress {
+    animation-play-state: paused;
+  }
 }
 
 /* Section 1 Hero editorial deck fan-out + masked text choreography. */

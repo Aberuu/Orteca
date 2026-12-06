@@ -19,9 +19,12 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_GARMENT_SIZES,
+  DEFAULT_PROMO_AUTO_HIDE_SECONDS,
   DEFAULT_WHATSAPP_NUMBER,
   HeroMediaConfig,
   ImageCrop,
+  MAX_PROMO_AUTO_HIDE_SECONDS,
+  MIN_PROMO_AUTO_HIDE_SECONDS,
   PhotoWork,
   PrintSizeOption,
   ProductSaleStatus,
@@ -30,6 +33,7 @@ import {
   formatPriceIdr,
   getLowestPriceIdr,
   getOptionPriceIdr,
+  normalizePromoAutoHideSeconds,
 } from '../data/portfolio';
 import {
   DEFAULT_QRIS_SETTINGS,
@@ -1574,6 +1578,84 @@ export function AdminPanel({
                 }
               />
 
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="popup-auto-hide-seconds"
+                  className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#B8B8B8]"
+                >
+                  DURASI TAMPIL &amp; INDIKATOR BAR NAVY (DETIK)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    id="popup-auto-hide-seconds"
+                    type="number"
+                    min={MIN_PROMO_AUTO_HIDE_SECONDS}
+                    max={MAX_PROMO_AUTO_HIDE_SECONDS}
+                    step={1}
+                    value={
+                      draft.promoPopup.autoHideSeconds ??
+                      DEFAULT_PROMO_AUTO_HIDE_SECONDS
+                    }
+                    onChange={(e) => {
+                      const rawVal = Number(e.target.value);
+                      updateDraft((prev) => ({
+                        ...prev,
+                        promoPopup: {
+                          ...prev.promoPopup,
+                          autoHideSeconds: Number.isFinite(rawVal)
+                            ? Math.max(0, Math.round(rawVal))
+                            : DEFAULT_PROMO_AUTO_HIDE_SECONDS,
+                        },
+                      }));
+                    }}
+                    onBlur={(e) => {
+                      const clamped = normalizePromoAutoHideSeconds(
+                        e.target.value
+                      );
+                      updateDraft((prev) => ({
+                        ...prev,
+                        promoPopup: {
+                          ...prev.promoPopup,
+                          autoHideSeconds: clamped,
+                        },
+                      }));
+                    }}
+                    className="w-28 min-h-[44px] bg-[#090909] border border-[#3A3A3A] px-3 py-2 font-mono tabular-nums text-[16px] sm:text-[13px] text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
+                  />
+                  {[5, 10, 15, 20].map((sec) => {
+                    const active =
+                      normalizePromoAutoHideSeconds(
+                        draft.promoPopup.autoHideSeconds
+                      ) === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            promoPopup: {
+                              ...prev.promoPopup,
+                              autoHideSeconds: sec,
+                            },
+                          }))
+                        }
+                        className={`min-h-[44px] px-3 border font-mono text-[11px] uppercase transition-colors ${
+                          active
+                            ? 'border-[#5C85C7] bg-[#142238] text-[#F5F5F5]'
+                            : 'border-[#3A3A3A] bg-[#090909] text-[#C4C4C4] hover:text-[#F5F5F5] hover:border-[#F5F5F5]'
+                        }`}
+                      >
+                        {sec} DETIK
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[12px] text-[#A3A3A3]">
+                  Rentang {MIN_PROMO_AUTO_HIDE_SECONDS}-{MAX_PROMO_AUTO_HIDE_SECONDS} detik. Garis biru navy ter-pause saat disorot kursor lalu pop-up otomatis slide keluar ketika bar habis.
+                </p>
+              </div>
+
               {(() => {
                 const qris = draft.qrisSettings ?? DEFAULT_QRIS_SETTINGS;
                 const zones = draft.shippingZones?.length
@@ -1887,14 +1969,18 @@ export function AdminPanel({
 
             <div className="lg:col-span-5 border border-[#242424] bg-[#101010] p-6 flex flex-col gap-4">
               <span className="font-mono text-[10px] uppercase text-[#5C85C7]">
-                PRATINJAU POP-UP ({draft.promoPopup.position === 'bottom-left' ? 'KIRI BAWAH' : 'KANAN BAWAH'})
+                PRATINJAU POP-UP ({draft.promoPopup.position === 'bottom-left' ? 'KIRI BAWAH' : 'KANAN BAWAH'} · {normalizePromoAutoHideSeconds(draft.promoPopup.autoHideSeconds)} DETIK)
               </span>
               {!draft.promoPopup.enabled || !previewWork ? (
                 <p className="text-[13px] text-[#A3A3A3] border border-[#242424] bg-[#090909] p-4">
                   Pop-up saat ini tidak akan tampil (nonaktif atau produk berstatus SOLD OUT).
                 </p>
               ) : (
-                <div className="border border-[#2A2A2A] border-t-2 border-t-[#234B8A] bg-[#0F0F0F] p-4 flex flex-col gap-3">
+                <div className="border border-[#2A2A2A] border-t-0 bg-[#0F0F0F] flex flex-col">
+                  <div className="w-full h-[2px] bg-[#18202C]">
+                    <div className="h-full w-3/4 bg-[#234B8A]" />
+                  </div>
+                  <div className="p-4 flex flex-col gap-3">
                   <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#5C85C7]">
                     {draft.promoPopup.badgeText || previewWork.status}
                   </span>
@@ -1926,6 +2012,7 @@ export function AdminPanel({
                         </span>
                       </div>
                     </div>
+                  </div>
                   </div>
                 </div>
               )}

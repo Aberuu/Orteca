@@ -21,6 +21,7 @@ import {
   formatPriceIdr,
   getOptionPriceIdr,
   migrateLegacyStoreData,
+  normalizePromoAutoHideSeconds,
 } from './data/portfolio';
 import { fetchStoreData } from './lib/storeApi';
 
@@ -270,6 +271,7 @@ export default function App() {
 
       {!popupDismissed && (
         <PromoPopup
+          key={`${storeData.promoPopup.position}-${storeData.promoPopup.targetWorkId}-${normalizePromoAutoHideSeconds(storeData.promoPopup.autoHideSeconds)}`}
           config={storeData.promoPopup}
           products={storeData.products}
           onNavigateToEdition={handleNavigateFromPopup}
