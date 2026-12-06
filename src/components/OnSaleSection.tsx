@@ -200,7 +200,7 @@ export function OnSaleSection({
                 <button
                   type="button"
                   onClick={() => onAddToBag(selectedWork, currentSize, 'PURCHASE')}
-                  className="flex-1 sm:flex-none min-h-[48px] inline-flex items-center justify-center bg-[#F5F5F5] text-[#090909] px-5 sm:px-6 py-2 text-[12px] sm:text-[13px] leading-[16px] tracking-[0.9px] uppercase hover:bg-[#D4D4D4] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
+                  className="flex-1 sm:flex-none min-h-[54px] sm:min-h-[58px] inline-flex items-center justify-center bg-[#F5F5F5] text-[#090909] px-6 sm:px-8 py-2 text-[13px] sm:text-[14px] leading-[18px] tracking-[1px] uppercase hover:bg-[#D4D4D4] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
                 >
                   ORDER NOW
                 </button>
@@ -212,7 +212,7 @@ export function OnSaleSection({
                   onClick={() =>
                     onAddToBag(selectedWork, currentSize, 'PRE-ORDER')
                   }
-                  className="flex-1 sm:flex-none min-h-[48px] inline-flex items-center justify-center border border-[#5C85C7] bg-[#234B8A] text-[#F5F5F5] px-7 sm:px-8 py-2 text-[13px] font-medium leading-[16px] tracking-[1.1px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] hover:border-[#F5F5F5] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
+                  className="flex-1 sm:flex-none min-h-[54px] sm:min-h-[58px] inline-flex items-center justify-center border border-[#5C85C7] bg-[#234B8A] text-[#F5F5F5] px-8 sm:px-12 py-2 text-[14px] sm:text-[15px] font-medium leading-[18px] tracking-[1.4px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] hover:border-[#F5F5F5] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
                 >
                   PRE-ORDER
                 </button>
