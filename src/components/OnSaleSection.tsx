@@ -195,12 +195,12 @@ export function OnSaleSection({
               </div>
             </div>
 
-            <div className="w-full sm:w-auto flex items-center gap-2">
+            <div className="w-full sm:w-auto flex items-center gap-2.5">
               {showBuy && (
                 <button
                   type="button"
                   onClick={() => onAddToBag(selectedWork, currentSize, 'PURCHASE')}
-                  className="flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center bg-[#F5F5F5] text-[#090909] px-5 sm:px-6 py-2.5 text-[12px] leading-[16px] tracking-[0.8px] uppercase hover:bg-[#D4D4D4] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
+                  className="flex-1 sm:flex-none min-h-[52px] sm:min-h-[56px] inline-flex items-center justify-center bg-[#F5F5F5] text-[#090909] px-5 sm:px-6 py-3 text-[12px] sm:text-[13px] leading-[16px] tracking-[0.9px] uppercase hover:bg-[#D4D4D4] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
                 >
                   ORDER NOW
                 </button>
@@ -212,7 +212,7 @@ export function OnSaleSection({
                   onClick={() =>
                     onAddToBag(selectedWork, currentSize, 'PRE-ORDER')
                   }
-                  className="flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center border border-[#F5F5F5] bg-transparent text-[#F5F5F5] px-5 sm:px-6 py-2.5 text-[12px] leading-[16px] tracking-[0.8px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
+                  className="flex-1 sm:flex-none min-h-[52px] sm:min-h-[56px] inline-flex items-center justify-center border border-[#5C85C7] bg-[#234B8A] text-[#F5F5F5] px-7 sm:px-10 py-3.5 text-[13px] sm:text-[14px] font-medium leading-[18px] tracking-[1.2px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] hover:border-[#F5F5F5] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
                 >
                   PRE-ORDER
                 </button>

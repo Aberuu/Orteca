@@ -198,6 +198,22 @@ export function getLowestPriceIdr(sizes: PrintSizeOption[]): number {
   return Math.min(...prices);
 }
 
+export function formatIdrNumber(amount: number): string {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return '0';
+  }
+  return Math.round(amount)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function parseIdrDigits(raw: string): number {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return 0;
+  const parsed = Number.parseInt(digits, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
 export function formatPriceIdr(
   amount: number,
   emptyLabel = 'VIA WA ADMIN'
@@ -205,10 +221,7 @@ export function formatPriceIdr(
   if (!Number.isFinite(amount) || amount <= 0) {
     return emptyLabel;
   }
-  const grouped = Math.round(amount)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `Rp ${grouped}`;
+  return `IDR ${formatIdrNumber(amount)}`;
 }
 
 export function normalizeWhatsappNumber(raw: string | undefined): string {

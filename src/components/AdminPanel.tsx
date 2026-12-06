@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -31,10 +32,12 @@ import {
   ProductSaleStatus,
   SERIES_WORKS,
   StoreData,
+  formatIdrNumber,
   formatPriceIdr,
   getLowestPriceIdr,
   getOptionPriceIdr,
   normalizePromoAutoHideSeconds,
+  parseIdrDigits,
 } from '../data/portfolio';
 import {
   DEFAULT_QRIS_SETTINGS,
@@ -119,6 +122,68 @@ const HERO_SLOT_DEFS: {
     cropField: 'profileCrop',
   },
 ];
+
+interface IdrCurrencyInputProps {
+  id?: string;
+  value: number;
+  ariaLabel?: string;
+  onChange: (nextValue: number) => void;
+}
+
+function IdrCurrencyInput({
+  id,
+  value,
+  ariaLabel,
+  onChange,
+}: IdrCurrencyInputProps) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const formatted = formatIdrNumber(value);
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    const caret = e.target.selectionStart ?? raw.length;
+    const digitsBeforeCaret = raw.slice(0, caret).replace(/\D/g, '').length;
+    const nextNumber = parseIdrDigits(raw);
+    const nextFormatted = formatIdrNumber(nextNumber);
+
+    onChange(nextNumber);
+
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el || document.activeElement !== el) return;
+      if (nextNumber === 0) {
+        el.setSelectionRange(nextFormatted.length, nextFormatted.length);
+        return;
+      }
+      let digitsSeen = 0;
+      let nextPos = nextFormatted.length;
+      for (let i = 0; i < nextFormatted.length; i += 1) {
+        if (/\d/.test(nextFormatted[i])) {
+          digitsSeen += 1;
+        }
+        if (digitsSeen >= digitsBeforeCaret) {
+          nextPos = digitsBeforeCaret === 0 ? 0 : i + 1;
+          break;
+        }
+      }
+      el.setSelectionRange(nextPos, nextPos);
+    });
+  };
+
+  return (
+    <input
+      ref={inputRef}
+      id={id}
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      value={formatted}
+      onChange={handleChange}
+      aria-label={ariaLabel}
+      className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 font-mono tabular-nums text-[16px] sm:text-[13px] text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
+    />
+  );
+}
 
 interface ImageUploadFieldProps {
   label: string;
@@ -1338,7 +1403,7 @@ export function AdminPanel({
                 <div className="border-t border-[#242424] pt-5 flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
-                      UKURAN KAOS &amp; HARGA (RP IDR, 0 = VIA WA)
+                      UKURAN KAOS &amp; HARGA (IDR, 0 = VIA WA)
                     </h3>
                     <button
                       type="button"
@@ -1385,25 +1450,17 @@ export function AdminPanel({
                               htmlFor={`price-${selectedProduct.id}-${sIdx}`}
                               className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#B8B8B8]"
                             >
-                              HARGA (RP)
+                              HARGA (IDR)
                             </label>
-                            <input
+                            <IdrCurrencyInput
                               id={`price-${selectedProduct.id}-${sIdx}`}
-                              type="number"
-                              min={0}
-                              step={1}
                               value={priceIdrVal}
-                              onChange={(e) => {
-                                const parsed = Number(e.target.value);
-                                const safeIdr = Number.isFinite(parsed)
-                                  ? Math.max(0, Math.round(parsed))
-                                  : 0;
+                              onChange={(safeIdr) =>
                                 updateSizeRow(selectedProduct.id, sIdx, {
                                   priceIdr: safeIdr,
                                   priceGbp: safeIdr,
-                                });
-                              }}
-                              className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 font-mono text-[13px] tabular-nums text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
+                                })
+                              }
                             />
                           </div>
                           <div className="sm:col-span-1 flex justify-end">
@@ -1878,7 +1935,7 @@ export function AdminPanel({
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
-                            TARIF ONGKIR PER ZONA (RP IDR)
+                            TARIF ONGKIR PER ZONA (IDR)
                           </h3>
                           <p className="text-[12px] text-[#A3A3A3] mt-0.5">
                             Tarif otomatis ditambahkan saat checkout. Isi 0 jika ongkir gratis atau konfirmasi manual.
@@ -1934,22 +1991,14 @@ export function AdminPanel({
 
                             <div className="flex flex-col gap-1.5">
                               <label className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#A3A3A3]">
-                                TARIF ONGKIR (RP)
+                                TARIF ONGKIR (IDR)
                               </label>
-                              <input
-                                type="number"
-                                min={0}
-                                step={1000}
+                              <IdrCurrencyInput
                                 value={zone.priceIdr}
-                                onChange={(e) => {
-                                  const parsed = Math.max(
-                                    0,
-                                    Math.round(Number(e.target.value) || 0)
-                                  );
-                                  updateZone(zoneIdx, { priceIdr: parsed });
-                                }}
-                                aria-label={`Tarif ongkir ${zone.label || zoneIdx + 1}`}
-                                className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 font-mono tabular-nums text-[16px] sm:text-[13px] text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
+                                ariaLabel={`Tarif ongkir ${zone.label || zoneIdx + 1}`}
+                                onChange={(parsed) =>
+                                  updateZone(zoneIdx, { priceIdr: parsed })
+                                }
                               />
                             </div>
 

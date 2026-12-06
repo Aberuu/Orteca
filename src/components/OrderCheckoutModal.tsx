@@ -484,14 +484,14 @@ export function OrderCheckoutModal({
                 <span className="font-mono tabular-nums">
                   {order.shippingCostIdr > 0
                     ? formatPriceIdr(order.shippingCostIdr)
-                    : 'Rp 0 (Konfirmasi Admin)'}
+                    : 'IDR 0 (Konfirmasi Admin)'}
                 </span>
               </div>
               {order.uniqueCode > 0 && (
                 <div className="flex justify-between text-[#A3A3A3]">
                   <span>Kode Unik Transfer</span>
                   <span className="font-mono tabular-nums">
-                    Rp {order.uniqueCode}
+                    IDR {order.uniqueCode}
                   </span>
                 </div>
               )}

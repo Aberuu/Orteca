@@ -558,7 +558,7 @@ export function BagDrawer({
                   <span className="font-mono tabular-nums text-[#F5F5F5]">
                     {shippingCostIdr > 0
                       ? formatPriceIdr(shippingCostIdr)
-                      : 'Rp 0'}
+                      : 'IDR 0'}
                   </span>
                 </div>
               )}
@@ -649,7 +649,7 @@ export function BagDrawer({
                     {zone.label} (
                     {zone.priceIdr > 0
                       ? formatPriceIdr(zone.priceIdr)
-                      : 'Rp 0 / Admin'}
+                      : 'IDR 0 / Admin'}
                     )
                   </option>
                 ))}

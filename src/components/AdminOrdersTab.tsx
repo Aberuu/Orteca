@@ -298,14 +298,14 @@ export function AdminOrdersTab({ onPendingCountChange }: AdminOrdersTabProps) {
                 <div className="flex justify-between text-[12px] text-[#A3A3A3] pt-1">
                   <span>Ongkir ({selectedOrder.shippingZoneLabel})</span>
                   <span className="font-mono tabular-nums">
-                    {formatPriceIdr(selectedOrder.shippingCostIdr, 'Rp 0')}
+                    {formatPriceIdr(selectedOrder.shippingCostIdr, 'IDR 0')}
                   </span>
                 </div>
                 {selectedOrder.uniqueCode > 0 && (
                   <div className="flex justify-between text-[12px] text-[#A3A3A3]">
                     <span>Kode Unik</span>
                     <span className="font-mono tabular-nums">
-                      Rp {selectedOrder.uniqueCode}
+                      IDR {selectedOrder.uniqueCode}
                     </span>
                   </div>
                 )}
