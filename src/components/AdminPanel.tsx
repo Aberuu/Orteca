@@ -96,8 +96,8 @@ const HERO_SLOT_DEFS: {
 }[] = [
   {
     keyPrefix: 'leftPortrait',
-    heading: 'Hero Depan Utama (Tegak Tengah)',
-    helper: 'Foto potret utama paling depan pada tumpukan tengah bagian Hero (Section 1).',
+    heading: 'Hero Kanan Utama (Frame Tinggi)',
+    helper: 'Foto potret tinggi pada kolom kanan bagian Hero (Section 1).',
     imageField: 'leftPortraitImage',
     titleField: 'leftPortraitTitle',
     altField: 'leftPortraitAlt',
@@ -105,8 +105,8 @@ const HERO_SLOT_DEFS: {
   },
   {
     keyPrefix: 'rightCard',
-    heading: 'Hero Belakang Kanan (Miring +8deg)',
-    helper: 'Foto kartu kedua yang miring di sebelah kanan belakang tumpukan Hero.',
+    heading: 'Hero Tengah Utama (Frame Tinggi)',
+    helper: 'Foto potret tinggi pada kolom tengah bagian Hero (Section 1).',
     imageField: 'rightCardImage',
     titleField: 'rightCardTitle',
     altField: 'rightCardAlt',
@@ -114,8 +114,8 @@ const HERO_SLOT_DEFS: {
   },
   {
     keyPrefix: 'profile',
-    heading: 'Hero Belakang Atas (Miring -7deg)',
-    helper: 'Foto kartu paling belakang yang miring sedikit ke kiri atas tumpukan Hero.',
+    heading: 'Hero Kiri Inset (Dekat Headline + Aksen X)',
+    helper: 'Foto rasio 3:4 kecil di sebelah headline CREATIVITY HAS NO LIMIT.',
     imageField: 'profileImage',
     titleField: 'profileTitle',
     altField: 'profileAlt',

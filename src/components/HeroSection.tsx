@@ -19,12 +19,12 @@ interface HeroSectionProps {
 
 const HERO_HEADLINE_LINES: {
   text: string;
-  indentClass: string;
   delayMs: string;
 }[] = [
-  { text: 'CREATIVITY', indentClass: 'text-left', delayMs: '300ms' },
-  { text: 'HAS NO', indentClass: 'pl-[12%] sm:pl-[24%]', delayMs: '390ms' },
-  { text: 'LIMIT.', indentClass: 'pl-[20%] sm:pl-[36%]', delayMs: '480ms' },
+  { text: 'CREA', delayMs: '180ms' },
+  { text: 'TIVITY', delayMs: '250ms' },
+  { text: 'HAS NO', delayMs: '320ms' },
+  { text: 'LIMIT.', delayMs: '390ms' },
 ];
 
 export function HeroSection({
@@ -33,11 +33,15 @@ export function HeroSection({
   onInspectWork,
   onOpenOrderLookup,
 }: HeroSectionProps) {
+  const baseProfileWork =
+    products.find((p) => p.id === HERO_PROFILE_IMAGE.id) ??
+    products[0] ??
+    HERO_PROFILE_IMAGE;
   const profileWork: PhotoWork = {
-    ...HERO_PROFILE_IMAGE,
+    ...baseProfileWork,
     image: heroMedia.profileImage,
-    printTitle: heroMedia.profileTitle,
-    alt: heroMedia.profileAlt,
+    printTitle: heroMedia.profileTitle || baseProfileWork.printTitle,
+    alt: heroMedia.profileAlt || baseProfileWork.alt,
   };
 
   const baseRightWork =
@@ -101,104 +105,149 @@ export function HeroSection({
         </nav>
       </header>
 
-      <main className="relative flex-1 flex flex-col items-center justify-center py-6 sm:py-8">
-        <div className="relative w-full max-w-[960px] mx-auto flex flex-col items-center">
-          <div className="relative w-[228px] min-[400px]:w-[250px] sm:w-[320px] md:w-[360px] lg:w-[390px] h-[300px] min-[400px]:h-[330px] sm:h-[420px] md:h-[470px] lg:h-[510px] mx-auto hero-deck">
-            <div className="absolute inset-0 z-[1] hero-enter-back-left">
+      <main className="relative flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-2.5 py-4 sm:py-6 items-stretch">
+        <div className="lg:col-span-4 relative z-20 flex flex-col justify-between gap-6 lg:gap-8 lg:pr-2">
+          <div className="relative grid grid-cols-12 gap-2.5 items-start">
+            <div className="col-span-6">
+              <h1
+                aria-label="CREATIVITY HAS NO LIMIT."
+                className="font-light uppercase text-[#F5F5F5] text-[clamp(2.1rem,9.2vw,2.9rem)] lg:text-[clamp(2.25rem,3.3vw,3.15rem)] leading-[0.94] tracking-[-0.03em] select-none"
+              >
+                <span className="sr-only">CREATIVITY HAS NO LIMIT.</span>
+                {HERO_HEADLINE_LINES.map((line) => (
+                  <span
+                    key={line.text}
+                    aria-hidden="true"
+                    className="block overflow-hidden pb-[0.04em] -mb-[0.04em]"
+                  >
+                    <span
+                      className="block hero-line-reveal whitespace-nowrap"
+                      style={{ '--hero-line-delay': line.delayMs } as CSSProperties}
+                    >
+                      {line.text}
+                    </span>
+                  </span>
+                ))}
+              </h1>
+            </div>
+
+            <div className="col-span-6 relative">
               <button
                 type="button"
                 onClick={() => onInspectWork(profileWork)}
                 aria-label={`Inspect ${profileWork.printTitle}`}
-                className="hero-card-back-left absolute inset-0 w-full h-full overflow-hidden group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+                className="hero-enter-back-left relative w-full aspect-[3/4] overflow-hidden border border-[#242424] group block focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
               >
                 <div
                   className="w-full h-full"
-                  style={getCropTransformStyle(heroMedia.profileCrop, DEFAULT_HERO_CROP)}
+                  style={getCropTransformStyle(
+                    heroMedia.profileCrop,
+                    DEFAULT_HERO_CROP
+                  )}
                 >
                   <EditorialImage
                     src={profileWork.image}
                     alt={profileWork.alt}
                     fallbackTitle={profileWork.printTitle}
-                    style={getCropImageStyle(heroMedia.profileCrop, DEFAULT_HERO_CROP)}
+                    style={getCropImageStyle(
+                      heroMedia.profileCrop,
+                      DEFAULT_HERO_CROP
+                    )}
                     className="hero-card-img w-full h-full object-cover"
                   />
                 </div>
               </button>
-            </div>
 
-            <div className="absolute inset-0 z-[2] hero-enter-back-right">
-              <button
-                type="button"
-                onClick={() => onInspectWork(rightCardWork)}
-                aria-label={`Inspect ${rightCardWork.printTitle}`}
-                className="hero-card-back-right absolute inset-0 w-full h-full overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.55)] group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 120 120"
+                className="pointer-events-none absolute -bottom-8 -right-3 sm:-bottom-10 sm:-right-5 lg:-bottom-11 lg:-right-7 z-30 w-20 h-20 sm:w-24 sm:h-24 text-[#5C85C7] hero-chrome-top"
               >
-                <div
-                  className="w-full h-full"
-                  style={getCropTransformStyle(heroMedia.rightCardCrop, DEFAULT_HERO_CROP)}
-                >
-                  <EditorialImage
-                    src={rightCardWork.image}
-                    alt={rightCardWork.alt}
-                    fallbackTitle={rightCardWork.printTitle}
-                    style={getCropImageStyle(heroMedia.rightCardCrop, DEFAULT_HERO_CROP)}
-                    className="hero-card-img w-full h-full object-cover"
-                  />
-                </div>
-              </button>
-            </div>
-
-            <div className="absolute inset-0 z-[5] hero-enter-front">
-              <button
-                type="button"
-                onClick={() => onInspectWork(frontPortraitWork)}
-                aria-label={`Inspect ${frontPortraitWork.printTitle}`}
-                className="hero-card-front absolute inset-0 w-full h-full overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.7)] group focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
-              >
-                <div
-                  className="w-full h-full"
-                  style={getCropTransformStyle(heroMedia.leftPortraitCrop, DEFAULT_HERO_CROP)}
-                >
-                  <div className="w-full h-full hero-enter-photo-settle">
-                    <EditorialImage
-                      src={frontPortraitWork.image}
-                      alt={frontPortraitWork.alt}
-                      fallbackTitle={frontPortraitWork.printTitle}
-                      fetchPriority="high"
-                      style={getCropImageStyle(heroMedia.leftPortraitCrop, DEFAULT_HERO_CROP)}
-                      className="hero-card-img w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(9,9,9,0.72)_0%,rgba(9,9,9,0.28)_48%,transparent_100%)]"
+                <path
+                  d="M18 102 L102 18 M24 94 L94 24 M14 22 L104 98 M22 14 L98 104"
+                  stroke="currentColor"
+                  strokeWidth="11"
+                  strokeLinecap="square"
                 />
-              </button>
+              </svg>
             </div>
           </div>
 
-          <div className="-mt-16 min-[400px]:-mt-20 sm:-mt-32 md:-mt-40 lg:-mt-44 relative z-10 w-full pointer-events-none select-none">
-            <h1 className="hero-ref-type text-[#F5F5F5]">
-              {HERO_HEADLINE_LINES.map((line) => (
-                <span
-                  key={line.text}
-                  className="block overflow-hidden pb-[0.06em] -mb-[0.06em]"
-                >
-                  <span
-                    className={`block hero-line-reveal whitespace-nowrap ${line.indentClass}`}
-                    style={{ '--hero-line-delay': line.delayMs } as CSSProperties}
-                  >
-                    {line.text}
-                  </span>
-                </span>
-              ))}
-            </h1>
+          <div className="flex flex-col gap-1.5 pt-2 sm:pt-5 max-w-xs hero-chrome-bottom">
+            <h2 className="text-[12px] sm:text-[13px] leading-[18px] tracking-[0.6px] uppercase text-[#F5F5F5]">
+              &lsquo;STORIES BEHIND EVERY FABRIC&rsquo;
+            </h2>
+            <p className="text-[12px] sm:text-[13px] leading-[19px] text-[#A3A3A3] text-pretty">
+              Orteca Company membawa ide, emosi, dan keresahan di balik kain serta pola, dibuat dengan intensi dan dipilih untuk kenyamanan.
+            </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => onInspectWork(rightCardWork)}
+          aria-label={`Inspect ${rightCardWork.printTitle}`}
+          className="lg:col-span-4 relative min-h-[380px] sm:min-h-[480px] lg:min-h-[560px] xl:min-h-[620px] overflow-hidden border border-[#242424] group text-left hero-enter-back-right focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+        >
+          <div
+            className="w-full h-full"
+            style={getCropTransformStyle(
+              heroMedia.rightCardCrop,
+              DEFAULT_HERO_CROP
+            )}
+          >
+            <EditorialImage
+              src={rightCardWork.image}
+              alt={rightCardWork.alt}
+              fallbackTitle={rightCardWork.printTitle}
+              style={getCropImageStyle(
+                heroMedia.rightCardCrop,
+                DEFAULT_HERO_CROP
+              )}
+              className="hero-card-img absolute inset-0 w-full h-full object-cover"
+            />
+          </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(5,5,5,0.85)_0%,rgba(5,5,5,0.18)_32%,transparent_100%)]"
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onInspectWork(frontPortraitWork)}
+          aria-label={`Inspect ${frontPortraitWork.printTitle}`}
+          className="lg:col-span-4 relative min-h-[380px] sm:min-h-[480px] lg:min-h-[560px] xl:min-h-[620px] overflow-hidden border border-[#242424] group text-left hero-enter-front focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+        >
+          <div
+            className="w-full h-full"
+            style={getCropTransformStyle(
+              heroMedia.leftPortraitCrop,
+              DEFAULT_HERO_CROP
+            )}
+          >
+            <div className="w-full h-full hero-enter-photo-settle">
+              <EditorialImage
+                src={frontPortraitWork.image}
+                alt={frontPortraitWork.alt}
+                fallbackTitle={frontPortraitWork.printTitle}
+                fetchPriority="high"
+                style={getCropImageStyle(
+                  heroMedia.leftPortraitCrop,
+                  DEFAULT_HERO_CROP
+                )}
+                className="hero-card-img absolute inset-0 w-full h-full object-cover"
+              />
+            </div>
+          </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(5,5,5,0.85)_0%,rgba(5,5,5,0.18)_32%,transparent_100%)]"
+          />
+        </button>
       </main>
 
-      <footer className="hero-chrome-bottom flex flex-col sm:flex-row items-center justify-between gap-3 w-full pt-6">
+      <footer className="hero-chrome-bottom flex flex-col sm:flex-row items-center justify-between gap-2 w-full pt-4 sm:pt-6">
         <span className="text-[10px] leading-[14px] tracking-[0.6px] uppercase text-[#F5F5F5] whitespace-nowrap">
           ORTECA COMPANY
         </span>
