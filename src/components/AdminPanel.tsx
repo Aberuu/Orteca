@@ -1755,7 +1755,7 @@ export function AdminPanel({
                         <div className="flex flex-col gap-4 min-w-0">
                           <ImageUploadField
                             label="GAMBAR QRIS MERCHANT (STATIS)"
-                            helper="Upload foto/PNG QRIS resmi toko (maks 3 MB di Vercel). Kosongkan bila QRIS belum siap untuk menampilkan placeholder."
+                            helper="Upload foto/PNG QRIS resmi toko (maks 15 MB, otomatis dikompresi agar lolos batas 4.5 MB Vercel). Kosongkan bila QRIS belum siap."
                             value={qris.qrisImageUrl}
                             fallbackTitle="QRIS Merchant"
                             onChange={(nextUrl) =>
