@@ -1,4 +1,10 @@
 import { ImageCrop } from '../lib/imageCrop.js';
+import {
+  DEFAULT_QRIS_SETTINGS,
+  DEFAULT_SHIPPING_ZONES,
+  QrisSettings,
+  ShippingZoneOption,
+} from './orders.js';
 
 export {
   DEFAULT_EDITION_CROP,
@@ -6,6 +12,22 @@ export {
   DEFAULT_HERO_CROP,
 } from '../lib/imageCrop.js';
 export type { ImageCrop } from '../lib/imageCrop.js';
+export {
+  DEFAULT_QRIS_SETTINGS,
+  DEFAULT_SHIPPING_ZONES,
+  ORDER_STATUS_META,
+} from './orders.js';
+export type {
+  AdminOrderAction,
+  AdminOrderView,
+  OrderItemSnapshot,
+  OrderStatus,
+  ProofStorageKind,
+  PublicOrderStatusView,
+  QrisSettings,
+  ShippingZoneOption,
+  StoreOrder,
+} from './orders.js';
 
 export type ProductSaleStatus = 'BOTH' | 'ON_SALE' | 'PRE_ORDER' | 'SOLD_OUT';
 
@@ -67,6 +89,8 @@ export interface StoreData {
   promoPopup: PromoPopupConfig;
   orderEmail: string;
   whatsappNumber: string;
+  qrisSettings: QrisSettings;
+  shippingZones: ShippingZoneOption[];
 }
 
 export const DEFAULT_WHATSAPP_NUMBER = '6285134482878';
@@ -325,6 +349,8 @@ export const DEFAULT_STORE_DATA: StoreData = {
   },
   orderEmail: 'abelagaphe@gmail.com',
   whatsappNumber: DEFAULT_WHATSAPP_NUMBER,
+  qrisSettings: { ...DEFAULT_QRIS_SETTINGS },
+  shippingZones: DEFAULT_SHIPPING_ZONES.map((zone) => ({ ...zone })),
 };
 
 const LEGACY_PRODUCT_TITLES = new Set([
@@ -447,11 +473,63 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
     ),
   };
 
+  const qrisSettings: QrisSettings = {
+    enabled: Boolean(
+      input.qrisSettings?.enabled ?? DEFAULT_QRIS_SETTINGS.enabled
+    ),
+    qrisImageUrl:
+      typeof input.qrisSettings?.qrisImageUrl === 'string'
+        ? input.qrisSettings.qrisImageUrl
+        : DEFAULT_QRIS_SETTINGS.qrisImageUrl,
+    merchantName:
+      typeof input.qrisSettings?.merchantName === 'string' &&
+      input.qrisSettings.merchantName.trim()
+        ? input.qrisSettings.merchantName.trim()
+        : DEFAULT_QRIS_SETTINGS.merchantName,
+    instructions:
+      typeof input.qrisSettings?.instructions === 'string' &&
+      input.qrisSettings.instructions.trim()
+        ? input.qrisSettings.instructions.trim()
+        : DEFAULT_QRIS_SETTINGS.instructions,
+    useUniqueCode: Boolean(
+      input.qrisSettings?.useUniqueCode ?? DEFAULT_QRIS_SETTINGS.useUniqueCode
+    ),
+    paymentWindowHours:
+      typeof input.qrisSettings?.paymentWindowHours === 'number' &&
+      input.qrisSettings.paymentWindowHours > 0
+        ? Math.min(168, Math.round(input.qrisSettings.paymentWindowHours))
+        : DEFAULT_QRIS_SETTINGS.paymentWindowHours,
+  };
+
+  const shippingZones: ShippingZoneOption[] =
+    Array.isArray(input.shippingZones) && input.shippingZones.length > 0
+      ? input.shippingZones.map((zone, idx) => ({
+          id:
+            typeof zone?.id === 'string' && zone.id.trim()
+              ? zone.id.trim()
+              : `zone-${idx + 1}`,
+          label:
+            typeof zone?.label === 'string' && zone.label.trim()
+              ? zone.label.trim()
+              : `Zona ${idx + 1}`,
+          description:
+            typeof zone?.description === 'string' ? zone.description.trim() : '',
+          priceIdr:
+            typeof zone?.priceIdr === 'number' &&
+            Number.isFinite(zone.priceIdr) &&
+            zone.priceIdr >= 0
+              ? Math.round(zone.priceIdr)
+              : 0,
+        }))
+      : DEFAULT_SHIPPING_ZONES.map((zone) => ({ ...zone }));
+
   return {
     ...input,
     products,
     heroMedia,
     promoPopup,
     whatsappNumber: normalizeWhatsappNumber(input.whatsappNumber),
+    qrisSettings,
+    shippingZones,
   };
 }

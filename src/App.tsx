@@ -7,7 +7,10 @@ import { GallerySection } from './components/GallerySection';
 import { HeroSection } from './components/HeroSection';
 import { LightboxModal } from './components/LightboxModal';
 import { OnSaleSection } from './components/OnSaleSection';
+import { OrderCheckoutModal } from './components/OrderCheckoutModal';
+import { OrderLookupModal } from './components/OrderLookupModal';
 import { PromoPopup } from './components/PromoPopup';
+import { PublicOrderStatusView } from './data/orders';
 import {
   DEFAULT_STORE_DATA,
   FEATURED_ON_SALE_WORK,
@@ -84,6 +87,11 @@ export default function App() {
   const [lightboxWork, setLightboxWork] = useState<PhotoWork | null>(null);
   const [bagOpen, setBagOpen] = useState(false);
   const [bagItems, setBagItems] = useState<BagItem[]>([]);
+  const [activeOrder, setActiveOrder] = useState<PublicOrderStatusView | null>(
+    null
+  );
+  const [orderContact, setOrderContact] = useState('');
+  const [orderLookupOpen, setOrderLookupOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [popupDismissed, setPopupDismissed] = useState(false);
 
@@ -236,6 +244,7 @@ export default function App() {
         heroMedia={storeData.heroMedia}
         products={storeData.products}
         onInspectWork={setLightboxWork}
+        onOpenOrderLookup={() => setOrderLookupOpen(true)}
       />
 
       <OnSaleSection
@@ -255,6 +264,7 @@ export default function App() {
       <ColophonSection
         whatsappNumber={storeData.whatsappNumber}
         onOpenBag={() => setBagOpen(true)}
+        onOpenOrderLookup={() => setOrderLookupOpen(true)}
         onOpenAdmin={handleOpenAdmin}
       />
 
@@ -303,10 +313,40 @@ export default function App() {
         items={bagItems}
         orderEmail={storeData.orderEmail}
         whatsappNumber={storeData.whatsappNumber}
+        qrisSettings={storeData.qrisSettings}
+        shippingZones={storeData.shippingZones}
         onClose={() => setBagOpen(false)}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
         onClearBag={() => setBagItems([])}
+        onOrderCreated={(order, contact) => {
+          setActiveOrder(order);
+          setOrderContact(contact);
+        }}
+        onOpenOrderLookup={() => setOrderLookupOpen(true)}
+      />
+
+      <OrderCheckoutModal
+        order={activeOrder}
+        verificationContact={orderContact}
+        whatsappNumber={storeData.whatsappNumber}
+        onOrderUpdated={(updatedOrder, contact) => {
+          setActiveOrder(updatedOrder);
+          if (contact) setOrderContact(contact);
+        }}
+        onClose={() => setActiveOrder(null)}
+      />
+
+      <OrderLookupModal
+        isOpen={orderLookupOpen}
+        initialOrderCode={activeOrder?.orderCode}
+        initialContact={orderContact}
+        onOrderFound={(foundOrder, contact) => {
+          setOrderLookupOpen(false);
+          setActiveOrder(foundOrder);
+          setOrderContact(contact);
+        }}
+        onClose={() => setOrderLookupOpen(false)}
       />
     </div>
   );

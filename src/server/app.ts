@@ -6,6 +6,16 @@ import { put } from '@vercel/blob';
 import dotenv from 'dotenv';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import {
+  AdminOrderAction,
+  DEFAULT_QRIS_SETTINGS,
+  DEFAULT_SHIPPING_ZONES,
+  OrderItemSnapshot,
+  OrderStatus,
+  QrisSettings,
+  ShippingZoneOption,
+  StoreOrder,
+} from '../data/orders.js';
+import {
   DEFAULT_EDITION_CROP,
   DEFAULT_GALLERY_CROP,
   DEFAULT_HERO_CROP,
@@ -22,6 +32,22 @@ import {
   normalizeWhatsappNumber,
 } from '../data/portfolio.js';
 import { clampCrop } from '../lib/imageCrop.js';
+import {
+  notifyOrderCreated,
+  notifyOrderStatusChanged,
+  notifyProofUploaded,
+} from './notifications.js';
+import {
+  getLocalProofFilePath,
+  getOrderByCode,
+  insertOrder,
+  listOrders,
+  matchesOrderContact,
+  resolveAdminProofPreviewUrl,
+  saveOrderProofImage,
+  toPublicOrderView,
+  updateOrderByCode,
+} from './ordersStore.js';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -35,6 +61,18 @@ const REDIS_STORE_KEY = 'orteca:store';
 const COOKIE_NAME = 'orteca_admin_session';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_UPLOAD_BYTES = IS_VERCEL ? 3 * 1024 * 1024 : 8 * 1024 * 1024;
+const MAX_PROOF_BYTES = IS_VERCEL
+  ? Math.round(2.5 * 1024 * 1024)
+  : 6 * 1024 * 1024;
+const ORDER_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const VALID_ADMIN_ACTIONS = new Set<AdminOrderAction>([
+  'APPROVE_PAID',
+  'START_PRODUCTION',
+  'MARK_SHIPPED',
+  'REJECT_PROOF',
+  'CANCEL',
+]);
 
 const ALLOWED_IMAGE_MIME: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -374,12 +412,67 @@ function normalizeStoreData(input: unknown): StoreData {
       : DEFAULT_WHATSAPP_NUMBER
   );
 
+  const rawQris = (raw.qrisSettings || {}) as Partial<QrisSettings>;
+  const qrisSettings: QrisSettings = {
+    enabled: Boolean(rawQris.enabled ?? DEFAULT_QRIS_SETTINGS.enabled),
+    qrisImageUrl: sanitizeText(
+      rawQris.qrisImageUrl,
+      DEFAULT_QRIS_SETTINGS.qrisImageUrl,
+      600
+    ),
+    merchantName: sanitizeText(
+      rawQris.merchantName,
+      DEFAULT_QRIS_SETTINGS.merchantName,
+      80
+    ),
+    instructions: sanitizeText(
+      rawQris.instructions,
+      DEFAULT_QRIS_SETTINGS.instructions,
+      400
+    ),
+    useUniqueCode: Boolean(
+      rawQris.useUniqueCode ?? DEFAULT_QRIS_SETTINGS.useUniqueCode
+    ),
+    paymentWindowHours:
+      typeof rawQris.paymentWindowHours === 'number' &&
+      Number.isFinite(rawQris.paymentWindowHours) &&
+      rawQris.paymentWindowHours > 0
+        ? Math.min(168, Math.round(rawQris.paymentWindowHours))
+        : DEFAULT_QRIS_SETTINGS.paymentWindowHours,
+  };
+
+  const shippingZones: ShippingZoneOption[] =
+    Array.isArray(raw.shippingZones) && raw.shippingZones.length > 0
+      ? raw.shippingZones
+          .filter((z): z is ShippingZoneOption =>
+            Boolean(z && typeof z === 'object')
+          )
+          .slice(0, 12)
+          .map((z, idx) => {
+            const rawPrice = Number(z.priceIdr);
+            return {
+              id: sanitizeText(z.id, `zone-${idx + 1}`, 40),
+              label: sanitizeText(z.label, `Zona ${idx + 1}`, 80),
+              description: sanitizeText(z.description, '', 180),
+              priceIdr:
+                Number.isFinite(rawPrice) && rawPrice >= 0
+                  ? Math.round(rawPrice)
+                  : 0,
+            };
+          })
+      : DEFAULT_SHIPPING_ZONES.map((z) => ({ ...z }));
+
   return migrateLegacyStoreData({
     products,
     heroMedia,
     promoPopup,
     orderEmail,
     whatsappNumber,
+    qrisSettings,
+    shippingZones:
+      shippingZones.length > 0
+        ? shippingZones
+        : DEFAULT_SHIPPING_ZONES.map((z) => ({ ...z })),
   });
 }
 
@@ -720,6 +813,494 @@ export function createApiApp(): Express {
     const targetPath = path.join(UPLOADS_DIR, filename);
     fs.writeFileSync(targetPath, buffer);
     res.status(201).json({ url: `/uploads/${filename}` });
+  });
+
+  const generateOrderCode = (existingCodes: Set<string>): string => {
+    const year = new Date().getFullYear();
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      let suffix = '';
+      for (let i = 0; i < 6; i += 1) {
+        suffix +=
+          ORDER_CODE_ALPHABET[
+            crypto.randomInt(0, ORDER_CODE_ALPHABET.length)
+          ];
+      }
+      const candidate = `ORT-${year}-${suffix}`;
+      if (!existingCodes.has(candidate)) return candidate;
+    }
+    return `ORT-${year}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+  };
+
+  app.post('/api/orders', async (req, res) => {
+    try {
+      const store = await readStoreData();
+      if (!store.qrisSettings.enabled) {
+        res.status(400).json({
+          error:
+            'Checkout QRIS sedang dinonaktifkan oleh admin. Gunakan konfirmasi WhatsApp.',
+        });
+        return;
+      }
+
+      const body = (req.body || {}) as Record<string, unknown>;
+      const customerName = sanitizeText(body.customerName, '', 120);
+      const customerEmail = sanitizeText(body.customerEmail, '', 160);
+      const customerWhatsappRaw = sanitizeText(body.customerWhatsapp, '', 40);
+      const shippingAddress = sanitizeText(body.shippingAddress, '', 350);
+      const shippingCity = sanitizeText(body.shippingCity, '', 120);
+      const shippingZoneId = sanitizeText(body.shippingZoneId, '', 40);
+      const customerNote = sanitizeText(body.customerNote, '', 300);
+
+      if (!customerName || customerName.length < 2) {
+        res.status(400).json({ error: 'Nama lengkap wajib diisi.' });
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+        res.status(400).json({ error: 'Format email tidak valid.' });
+        return;
+      }
+      const waDigits = customerWhatsappRaw.replace(/\D/g, '');
+      if (waDigits.length < 8 || waDigits.length > 16) {
+        res.status(400).json({ error: 'Nomor WhatsApp tidak valid.' });
+        return;
+      }
+      if (!shippingAddress || shippingAddress.length < 6) {
+        res.status(400).json({
+          error: 'Alamat pengiriman lengkap wajib diisi.',
+        });
+        return;
+      }
+      if (!shippingCity) {
+        res.status(400).json({ error: 'Kota / kabupaten wajib diisi.' });
+        return;
+      }
+
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+      if (rawItems.length === 0 || rawItems.length > 20) {
+        res.status(400).json({ error: 'Daftar item pesanan kosong atau tidak valid.' });
+        return;
+      }
+
+      const authoritativeItems: OrderItemSnapshot[] = [];
+      let subtotalIdr = 0;
+
+      for (const rawItem of rawItems) {
+        if (!rawItem || typeof rawItem !== 'object') {
+          res.status(400).json({ error: 'Item pesanan tidak valid.' });
+          return;
+        }
+        const entry = rawItem as Record<string, unknown>;
+        const productId = sanitizeText(entry.productId, '', 80);
+        const sizeLabel = sanitizeText(entry.sizeLabel, '', 40);
+        const qtyRaw = Number(entry.quantity);
+        if (
+          !productId ||
+          !sizeLabel ||
+          !Number.isInteger(qtyRaw) ||
+          qtyRaw < 1 ||
+          qtyRaw > 20
+        ) {
+          res.status(400).json({ error: 'Jumlah atau ukuran item tidak valid.' });
+          return;
+        }
+
+        const product = store.products.find((p) => p.id === productId);
+        if (!product) {
+          res.status(400).json({ error: 'Artikel produk tidak ditemukan di katalog.' });
+          return;
+        }
+        if (product.status === 'SOLD_OUT') {
+          res.status(400).json({
+            error: `Artikel ${product.printTitle} berstatus SOLD OUT.`,
+          });
+          return;
+        }
+
+        const sizeOpt = product.sizes.find(
+          (s) => s.label.trim().toLowerCase() === sizeLabel.toLowerCase()
+        );
+        if (!sizeOpt) {
+          res.status(400).json({
+            error: `Ukuran ${sizeLabel} tidak tersedia pada ${product.printTitle}.`,
+          });
+          return;
+        }
+
+        const unitPriceIdr = getOptionPriceIdr(sizeOpt);
+        if (unitPriceIdr <= 0) {
+          res.status(400).json({
+            error: `Harga untuk ${product.printTitle} (${sizeOpt.label}) belum diatur admin. Gunakan order via WhatsApp.`,
+          });
+          return;
+        }
+
+        const lineTotalIdr = unitPriceIdr * qtyRaw;
+        subtotalIdr += lineTotalIdr;
+        authoritativeItems.push({
+          productId: product.id,
+          indexNumber: product.indexNumber,
+          seriesTitle: product.seriesTitle,
+          printTitle: product.printTitle,
+          sizeLabel: sizeOpt.label,
+          orderType: product.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'PURCHASE',
+          quantity: qtyRaw,
+          unitPriceIdr,
+          lineTotalIdr,
+          image: product.image,
+        });
+      }
+
+      const selectedZone =
+        store.shippingZones.find((z) => z.id === shippingZoneId) ??
+        store.shippingZones[0];
+      const shippingCostIdr = selectedZone ? Math.max(0, selectedZone.priceIdr) : 0;
+
+      const existingOrders = await listOrders();
+      const existingCodes = new Set(existingOrders.map((o) => o.orderCode));
+      const activeTotals = new Set(
+        existingOrders
+          .filter(
+            (o) =>
+              o.status === 'PENDING_PAYMENT' ||
+              o.status === 'WAITING_VERIFICATION'
+          )
+          .map((o) => o.totalIdr)
+      );
+
+      let uniqueCode = 0;
+      const baseTotal = subtotalIdr + shippingCostIdr;
+      if (store.qrisSettings.useUniqueCode && baseTotal > 0) {
+        for (let attempt = 0; attempt < 25; attempt += 1) {
+          const candidate = crypto.randomInt(101, 999);
+          if (!activeTotals.has(baseTotal + candidate)) {
+            uniqueCode = candidate;
+            break;
+          }
+        }
+        if (uniqueCode === 0) {
+          uniqueCode = crypto.randomInt(101, 999);
+        }
+      }
+
+      const totalIdr = baseTotal + uniqueCode;
+      const now = new Date();
+      const expiresAt = new Date(
+        now.getTime() + store.qrisSettings.paymentWindowHours * 60 * 60 * 1000
+      );
+
+      const order: StoreOrder = {
+        id: crypto.randomUUID(),
+        orderCode: generateOrderCode(existingCodes),
+        status: 'PENDING_PAYMENT',
+        customerName,
+        customerEmail,
+        customerWhatsapp: normalizeWhatsappNumber(customerWhatsappRaw),
+        shippingAddress,
+        shippingCity,
+        shippingZoneId: selectedZone?.id || 'standard',
+        shippingZoneLabel: selectedZone?.label || 'Standard',
+        items: authoritativeItems,
+        subtotalIdr,
+        shippingCostIdr,
+        uniqueCode,
+        totalIdr,
+        paymentMethod: 'QRIS_MANUAL',
+        ...(customerNote ? { customerNote } : {}),
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+      };
+
+      const saved = await insertOrder(order);
+      void notifyOrderCreated(saved, store.orderEmail);
+      res.status(201).json({
+        order: toPublicOrderView(saved, store.qrisSettings),
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal membuat pesanan QRIS.';
+      console.error('[orteca-api] POST /api/orders failed:', err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.post('/api/orders/lookup', async (req, res) => {
+    try {
+      const orderCode = sanitizeText(req.body?.orderCode, '', 40).toUpperCase();
+      const contact = sanitizeText(req.body?.contact, '', 160);
+      if (!orderCode || !contact) {
+        res.status(400).json({
+          error: 'Masukkan kode pesanan dan email atau nomor WhatsApp Anda.',
+        });
+        return;
+      }
+
+      const order = await getOrderByCode(orderCode);
+      if (!order || !matchesOrderContact(order, contact)) {
+        res.status(404).json({
+          error: 'Pesanan tidak ditemukan atau email/WhatsApp tidak sesuai.',
+        });
+        return;
+      }
+
+      const store = await readStoreData();
+      res.json({ order: toPublicOrderView(order, store.qrisSettings) });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal mencari pesanan.';
+      console.error('[orteca-api] POST /api/orders/lookup failed:', err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.post('/api/orders/:code/proof', async (req, res) => {
+    try {
+      const orderCode = sanitizeText(req.params.code, '', 40).toUpperCase();
+      const contact = sanitizeText(req.body?.contact, '', 160);
+      if (!orderCode || !contact) {
+        res.status(400).json({
+          error: 'Kode pesanan dan verifikasi kontak wajib diisi.',
+        });
+        return;
+      }
+
+      const order = await getOrderByCode(orderCode);
+      if (!order || !matchesOrderContact(order, contact)) {
+        res.status(404).json({
+          error: 'Pesanan tidak ditemukan atau kontak verifikasi tidak cocok.',
+        });
+        return;
+      }
+
+      if (order.status !== 'PENDING_PAYMENT' && order.status !== 'REJECTED') {
+        res.status(400).json({
+          error: `Bukti bayar tidak dapat diunggah untuk status pesanan ${order.status}.`,
+        });
+        return;
+      }
+
+      const mimeType =
+        typeof req.body?.mimeType === 'string'
+          ? req.body.mimeType.toLowerCase()
+          : '';
+      const ext = ALLOWED_IMAGE_MIME[mimeType];
+      if (!ext) {
+        res.status(400).json({
+          error: 'Format bukti transfer harus JPG, PNG, atau WEBP.',
+        });
+        return;
+      }
+
+      const rawData =
+        typeof req.body?.dataBase64 === 'string' ? req.body.dataBase64 : '';
+      const cleaned = rawData.replace(
+        /^data:image\/[a-zA-Z0-9.+-]+;base64,/,
+        ''
+      );
+      if (!cleaned) {
+        res.status(400).json({ error: 'File bukti pembayaran kosong.' });
+        return;
+      }
+
+      const buffer = Buffer.from(cleaned, 'base64');
+      if (buffer.length === 0 || buffer.length > MAX_PROOF_BYTES) {
+        const maxMb = (MAX_PROOF_BYTES / (1024 * 1024)).toFixed(1);
+        res.status(400).json({
+          error: `Ukuran file bukti bayar maksimal ${maxMb} MB.`,
+        });
+        return;
+      }
+
+      if (!hasValidImageSignature(buffer, mimeType)) {
+        res.status(400).json({
+          error: 'Isi file tidak sesuai format gambar JPG, PNG, atau WEBP.',
+        });
+        return;
+      }
+
+      const savedProof = await saveOrderProofImage(
+        order.orderCode,
+        buffer,
+        mimeType,
+        ext
+      );
+      const nowIso = new Date().toISOString();
+      const updated = await updateOrderByCode(order.orderCode, (current) => ({
+        ...current,
+        status: 'WAITING_VERIFICATION',
+        paymentProofUrl: savedProof.storedPath,
+        paymentProofStorage: savedProof.storage,
+        proofUploadedAt: nowIso,
+        rejectionReason: undefined,
+        updatedAt: nowIso,
+      }));
+
+      if (!updated) {
+        res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+        return;
+      }
+
+      const store = await readStoreData();
+      void notifyProofUploaded(updated, store.orderEmail);
+      res.json({ order: toPublicOrderView(updated, store.qrisSettings) });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal mengunggah bukti bayar.';
+      console.error('[orteca-api] POST /api/orders/:code/proof failed:', err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.get('/api/admin/orders', requireAdmin, async (req, res) => {
+    try {
+      const statusFilterRaw =
+        typeof req.query?.status === 'string'
+          ? req.query.status.trim().toUpperCase()
+          : '';
+      const allOrders = await listOrders();
+      const filtered =
+        statusFilterRaw && statusFilterRaw !== 'ALL'
+          ? allOrders.filter((o) => o.status === statusFilterRaw)
+          : allOrders;
+
+      const orders = await Promise.all(
+        filtered.map(async (order) => ({
+          ...order,
+          paymentProofPreviewUrl: await resolveAdminProofPreviewUrl(order),
+        }))
+      );
+
+      const counts: Record<OrderStatus, number> = {
+        PENDING_PAYMENT: 0,
+        WAITING_VERIFICATION: 0,
+        PAID: 0,
+        IN_PRODUCTION: 0,
+        SHIPPED: 0,
+        REJECTED: 0,
+        CANCELLED: 0,
+      };
+      for (const order of allOrders) {
+        counts[order.status] = (counts[order.status] ?? 0) + 1;
+      }
+
+      res.json({ orders, counts, totalCount: allOrders.length });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal memuat daftar pesanan.';
+      console.error('[orteca-api] GET /api/admin/orders failed:', err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.get(
+    '/api/admin/orders/:code/proof-image',
+    requireAdmin,
+    async (req, res) => {
+      try {
+        const orderCode = sanitizeText(req.params.code, '', 40).toUpperCase();
+        const order = await getOrderByCode(orderCode);
+        if (!order) {
+          res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+          return;
+        }
+        const filePath = getLocalProofFilePath(order);
+        if (!filePath) {
+          res.status(404).json({ error: 'File bukti bayar tidak tersedia.' });
+          return;
+        }
+        const ext = path.extname(filePath).toLowerCase();
+        const mime =
+          ext === '.png'
+            ? 'image/png'
+            : ext === '.webp'
+              ? 'image/webp'
+              : 'image/jpeg';
+        res.setHeader('Content-Type', mime);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.sendFile(filePath);
+      } catch (err) {
+        console.error('[orteca-api] GET proof-image failed:', err);
+        res.status(500).json({ error: 'Gagal membuka gambar bukti bayar.' });
+      }
+    }
+  );
+
+  app.patch('/api/admin/orders/:code', requireAdmin, async (req, res) => {
+    try {
+      const orderCode = sanitizeText(req.params.code, '', 40).toUpperCase();
+      const action = sanitizeText(req.body?.action, '', 40) as AdminOrderAction;
+      if (!VALID_ADMIN_ACTIONS.has(action)) {
+        res.status(400).json({ error: 'Aksi validasi pesanan tidak valid.' });
+        return;
+      }
+
+      const current = await getOrderByCode(orderCode);
+      if (!current) {
+        res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+        return;
+      }
+
+      const trackingCourier = sanitizeText(req.body?.trackingCourier, '', 80);
+      const trackingNumber = sanitizeText(req.body?.trackingNumber, '', 120);
+      const rejectionReason = sanitizeText(req.body?.rejectionReason, '', 240);
+      const adminNote = sanitizeText(req.body?.adminNote, '', 300);
+
+      if (action === 'REJECT_PROOF' && !rejectionReason) {
+        res.status(400).json({
+          error: 'Tuliskan alasan penolakan agar pembeli tahu apa yang harus diperbaiki.',
+        });
+        return;
+      }
+      if (action === 'MARK_SHIPPED' && (!trackingCourier || !trackingNumber)) {
+        res.status(400).json({
+          error: 'Nama kurir dan nomor resi pengiriman wajib diisi.',
+        });
+        return;
+      }
+
+      const nextStatusMap: Record<AdminOrderAction, OrderStatus> = {
+        APPROVE_PAID: 'PAID',
+        START_PRODUCTION: 'IN_PRODUCTION',
+        MARK_SHIPPED: 'SHIPPED',
+        REJECT_PROOF: 'REJECTED',
+        CANCEL: 'CANCELLED',
+      };
+      const nextStatus = nextStatusMap[action];
+      const nowIso = new Date().toISOString();
+
+      const updated = await updateOrderByCode(current.orderCode, (prev) => ({
+        ...prev,
+        status: nextStatus,
+        ...(action === 'APPROVE_PAID' ? { rejectionReason: undefined } : {}),
+        ...(action === 'REJECT_PROOF' ? { rejectionReason } : {}),
+        ...(action === 'MARK_SHIPPED'
+          ? { trackingCourier, trackingNumber }
+          : {}),
+        ...(adminNote ? { adminNote } : {}),
+        updatedAt: nowIso,
+      }));
+
+      if (!updated) {
+        res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+        return;
+      }
+
+      if (current.status !== updated.status) {
+        void notifyOrderStatusChanged(updated);
+      }
+
+      res.json({
+        order: {
+          ...updated,
+          paymentProofPreviewUrl: await resolveAdminProofPreviewUrl(updated),
+        },
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal memperbarui status pesanan.';
+      console.error('[orteca-api] PATCH /api/admin/orders/:code failed:', err);
+      res.status(500).json({ error: msg });
+    }
   });
 
   app.use('/api', (_req, res) => {

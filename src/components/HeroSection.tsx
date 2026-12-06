@@ -14,6 +14,7 @@ interface HeroSectionProps {
   heroMedia: HeroMediaConfig;
   products: PhotoWork[];
   onInspectWork: (work: PhotoWork) => void;
+  onOpenOrderLookup: () => void;
 }
 
 const HERO_HEADLINE_LINES: {
@@ -30,6 +31,7 @@ export function HeroSection({
   heroMedia,
   products,
   onInspectWork,
+  onOpenOrderLookup,
 }: HeroSectionProps) {
   const profileWork: PhotoWork = {
     ...HERO_PROFILE_IMAGE,
@@ -65,7 +67,7 @@ export function HeroSection({
       id="top"
       className="min-h-[100svh] lg:min-h-screen overflow-x-clip bg-[#090909] text-[#F5F5F5] flex flex-col justify-between px-4 sm:px-8 py-5 sm:py-6 max-w-screen-xl mx-auto"
     >
-      <header className="hero-chrome-top flex items-center justify-between gap-4 w-full">
+      <header className="hero-chrome-top flex items-center justify-between gap-2 sm:gap-4 w-full">
         <a
           href="#top"
           className="min-h-[44px] inline-flex items-center text-[11px] sm:text-[12px] leading-[16px] tracking-[0.8px] uppercase text-[#F5F5F5] hover:text-[#5C85C7] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
@@ -75,7 +77,7 @@ export function HeroSection({
 
         <nav
           aria-label="Primary navigation"
-          className="flex items-center gap-5 sm:gap-7 text-[11px] sm:text-[12px] leading-[16px] tracking-[0.8px] uppercase text-[#F5F5F5]"
+          className="flex items-center gap-3 sm:gap-7 text-[11px] sm:text-[12px] leading-[16px] tracking-[0.6px] sm:tracking-[0.8px] uppercase text-[#F5F5F5]"
         >
           <a
             href="#gallery"
@@ -83,6 +85,13 @@ export function HeroSection({
           >
             GALLERY
           </a>
+          <button
+            type="button"
+            onClick={onOpenOrderLookup}
+            className="min-h-[44px] inline-flex items-center hover:text-[#5C85C7] hover:underline underline-offset-4 transition-colors duration-150 whitespace-nowrap shrink-0 uppercase tracking-[0.6px] sm:tracking-[0.8px] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+          >
+            CEK ORDER
+          </button>
           <a
             href="#about"
             className="min-h-[44px] inline-flex items-center hover:text-[#5C85C7] hover:underline underline-offset-4 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"

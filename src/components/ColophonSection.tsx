@@ -8,6 +8,7 @@ import {
 interface ColophonSectionProps {
   whatsappNumber?: string;
   onOpenBag: () => void;
+  onOpenOrderLookup: () => void;
   onOpenAdmin: () => void;
 }
 
@@ -21,6 +22,7 @@ const ARCHIVE_RELEASES = [
 export function ColophonSection({
   whatsappNumber,
   onOpenBag,
+  onOpenOrderLookup,
   onOpenAdmin,
 }: ColophonSectionProps) {
   const waHref = buildWhatsappUrl(
@@ -90,6 +92,13 @@ export function ColophonSection({
                 className="min-h-[44px] inline-flex items-center justify-center text-[12px] leading-[16px] tracking-[0.8px] uppercase text-[#090909] bg-[#F5F5F5] px-4 py-2 hover:bg-[#A3A3A3] transition-colors duration-150 whitespace-nowrap cursor-pointer"
               >
                 OPEN BAG
+              </button>
+              <button
+                type="button"
+                onClick={onOpenOrderLookup}
+                className="min-h-[44px] inline-flex items-center justify-center text-[12px] leading-[16px] tracking-[0.8px] uppercase text-[#F5F5F5] border border-[#3A3A3A] px-4 py-2 hover:border-[#F5F5F5] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+              >
+                CEK PESANAN
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-1 font-mono text-[11px] uppercase tracking-[0.4px] text-[#B8B8B8]">

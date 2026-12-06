@@ -25,15 +25,24 @@ import {
   getOptionPriceIdr,
 } from '../data/portfolio';
 import {
+  DEFAULT_QRIS_SETTINGS,
+  DEFAULT_SHIPPING_ZONES,
+  QrisSettings,
+  ShippingZoneOption,
+} from '../data/orders';
+import {
   checkAdminSession,
+  fetchAdminOrders,
   loginAdmin,
   logoutAdmin,
   resetStoreData,
   saveStoreData,
   uploadImageFile,
 } from '../lib/storeApi';
+import { AdminOrdersTab } from './AdminOrdersTab';
 import { EditorialImage } from './EditorialImage';
 import { PhotoCropEditor } from './PhotoCropEditor';
+import { QrisPlaceholderGraphic } from './QrisPlaceholderGraphic';
 
 interface AdminPanelProps {
   storeData: StoreData;
@@ -41,7 +50,7 @@ interface AdminPanelProps {
   onExitAdmin: () => void;
 }
 
-type AdminTab = 'products' | 'hero' | 'popup';
+type AdminTab = 'products' | 'hero' | 'popup' | 'orders';
 
 const STATUS_OPTIONS: { value: ProductSaleStatus; label: string }[] = [
   { value: 'BOTH', label: 'Ready & Pre-Order (ORDER NOW + PRE-ORDER)' },
@@ -291,6 +300,7 @@ export function AdminPanel({
     text: string;
   } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -311,6 +321,28 @@ export function AdminPanel({
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!authenticated) {
+      setPendingOrdersCount(0);
+      return;
+    }
+    let cancelled = false;
+    fetchAdminOrders('WAITING_VERIFICATION')
+      .then((res) => {
+        if (!cancelled) {
+          setPendingOrdersCount(
+            res.counts?.WAITING_VERIFICATION ?? res.orders.length
+          );
+        }
+      })
+      .catch(() => {
+        // Errors are surfaced explicitly when opening Tab 04
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticated]);
 
   useEffect(() => {
     if (!isDirty) {
@@ -668,6 +700,13 @@ export function AdminPanel({
               { id: 'products', label: '01 KATALOG, FOTO SEC 2 & 3, HARGA' },
               { id: 'hero', label: '02 FOTO HERO (SECTION 1)' },
               { id: 'popup', label: '03 POP-UP NOTIFIKASI & TOKO' },
+              {
+                id: 'orders',
+                label:
+                  pendingOrdersCount > 0
+                    ? `04 PESANAN & VALIDASI (${pendingOrdersCount})`
+                    : '04 PESANAN & VALIDASI',
+              },
             ] as const
           ).map((tab) => {
             const active = activeTab === tab.id;
@@ -1364,6 +1403,265 @@ export function AdminPanel({
                 }
               />
 
+              {(() => {
+                const qris = draft.qrisSettings ?? DEFAULT_QRIS_SETTINGS;
+                const zones = draft.shippingZones?.length
+                  ? draft.shippingZones
+                  : DEFAULT_SHIPPING_ZONES;
+
+                const updateQris = (patch: Partial<QrisSettings>) => {
+                  updateDraft((prev) => ({
+                    ...prev,
+                    qrisSettings: {
+                      ...(prev.qrisSettings ?? DEFAULT_QRIS_SETTINGS),
+                      ...patch,
+                    },
+                  }));
+                };
+
+                const updateZone = (
+                  idx: number,
+                  patch: Partial<ShippingZoneOption>
+                ) => {
+                  updateDraft((prev) => {
+                    const current = prev.shippingZones?.length
+                      ? prev.shippingZones
+                      : DEFAULT_SHIPPING_ZONES;
+                    return {
+                      ...prev,
+                      shippingZones: current.map((z, i) =>
+                        i === idx ? { ...z, ...patch } : z
+                      ),
+                    };
+                  });
+                };
+
+                const addZone = () => {
+                  updateDraft((prev) => {
+                    const current = prev.shippingZones?.length
+                      ? prev.shippingZones
+                      : DEFAULT_SHIPPING_ZONES;
+                    const suffix = current.length + 1;
+                    return {
+                      ...prev,
+                      shippingZones: [
+                        ...current,
+                        {
+                          id: `zona-${Date.now().toString(36)}`,
+                          label: `Zona ${suffix}`,
+                          description: 'Area pengiriman',
+                          priceIdr: 0,
+                        },
+                      ],
+                    };
+                  });
+                };
+
+                const removeZone = (idx: number) => {
+                  updateDraft((prev) => {
+                    const current = prev.shippingZones?.length
+                      ? prev.shippingZones
+                      : DEFAULT_SHIPPING_ZONES;
+                    if (current.length <= 1) return prev;
+                    return {
+                      ...prev,
+                      shippingZones: current.filter((_, i) => i !== idx),
+                    };
+                  });
+                };
+
+                return (
+                  <>
+                    <div className="border-t border-[#242424] pt-5 flex flex-col gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                            PENGATURAN QRIS MERCHANT &amp; PRE-ORDER
+                          </h3>
+                          <p className="text-[12px] text-[#A3A3A3] mt-0.5">
+                            Aktifkan pembayaran QRIS untuk checkout pre-order. Jika gambar QRIS kosong, sistem menampilkan placeholder hingga QRIS asli diunggah.
+                          </p>
+                        </div>
+                      </div>
+
+                      <label className="flex items-center gap-3 min-h-[44px] border border-[#2A2A2A] bg-[#0B0B0B] px-3.5 py-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={qris.enabled}
+                          onChange={(e) =>
+                            updateQris({ enabled: e.target.checked })
+                          }
+                          className="w-4 h-4 accent-[#234B8A] shrink-0"
+                        />
+                        <span className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                          AKTIFKAN CHECKOUT QRIS &amp; UPLOAD BUKTI BAYAR
+                        </span>
+                      </label>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-5 items-start">
+                        <div className="flex flex-col gap-4 min-w-0">
+                          <ImageUploadField
+                            label="GAMBAR QRIS MERCHANT (STATIS)"
+                            helper="Upload foto/PNG QRIS resmi toko (maks 3 MB di Vercel). Kosongkan bila QRIS belum siap untuk menampilkan placeholder."
+                            value={qris.qrisImageUrl}
+                            fallbackTitle="QRIS Merchant"
+                            onChange={(nextUrl) =>
+                              updateQris({ qrisImageUrl: nextUrl })
+                            }
+                          />
+
+                          <TextField
+                            label="NAMA MERCHANT QRIS"
+                            value={qris.merchantName}
+                            onChange={(val) =>
+                              updateQris({ merchantName: val })
+                            }
+                            placeholder="ORTECA COMPANY"
+                          />
+
+                          <TextField
+                            label="INSTRUKSI PEMBAYARAN QRIS"
+                            value={qris.instructions}
+                            onChange={(val) =>
+                              updateQris({ instructions: val })
+                            }
+                            multiline
+                            placeholder="Scan QRIS, transfer sesuai Total Tagihan, lalu unggah screenshot bukti bayar."
+                          />
+
+                          <label className="flex items-start gap-3 min-h-[44px] border border-[#2A2A2A] bg-[#0B0B0B] px-3.5 py-2.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={qris.useUniqueCode}
+                              onChange={(e) =>
+                                updateQris({ useUniqueCode: e.target.checked })
+                              }
+                              className="w-4 h-4 accent-[#234B8A] shrink-0 mt-0.5"
+                            />
+                            <div className="flex flex-col gap-0.5">
+                              <span className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                                TAMBAHKAN KODE UNIK 3 DIGIT
+                              </span>
+                              <span className="text-[11px] text-[#A3A3A3]">
+                                Menambahkan nominal acak 101-899 rupiah di akhir tagihan untuk mempermudah validasi mutasi transfer manual.
+                              </span>
+                            </div>
+                          </label>
+                        </div>
+
+                        <div className="border border-[#242424] bg-[#0B0B0B] p-3 flex flex-col gap-2.5">
+                          <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#A3A3A3]">
+                            PREVIEW KARTU QRIS
+                          </span>
+                          <QrisPlaceholderGraphic
+                            qrisImageUrl={qris.qrisImageUrl}
+                            merchantName={qris.merchantName}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-[#242424] pt-5 flex flex-col gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                            TARIF ONGKIR PER ZONA (RP IDR)
+                          </h3>
+                          <p className="text-[12px] text-[#A3A3A3] mt-0.5">
+                            Tarif otomatis ditambahkan saat checkout. Isi 0 jika ongkir gratis atau konfirmasi manual.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={addZone}
+                          className="min-h-[44px] px-4 py-2 border border-[#3A3A3A] bg-[#141414] text-[#F5F5F5] hover:border-[#F5F5F5] font-mono text-[11px] uppercase tracking-[0.5px] inline-flex items-center gap-2 transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                          TAMBAH ZONA
+                        </button>
+                      </div>
+
+                      <div className="flex flex-col gap-3">
+                        {zones.map((zone, zoneIdx) => (
+                          <div
+                            key={zone.id || zoneIdx}
+                            className="border border-[#242424] bg-[#0B0B0B] p-3.5 grid grid-cols-1 md:grid-cols-[1fr_1.4fr_160px_44px] gap-3 items-end"
+                          >
+                            <div className="flex flex-col gap-1.5">
+                              <label className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#A3A3A3]">
+                                NAMA ZONA
+                              </label>
+                              <input
+                                type="text"
+                                value={zone.label}
+                                onChange={(e) =>
+                                  updateZone(zoneIdx, { label: e.target.value })
+                                }
+                                placeholder="Contoh: Jabodetabek"
+                                className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 text-[16px] sm:text-[13px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/60 focus:border-[#F5F5F5] focus:outline-none"
+                              />
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                              <label className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#A3A3A3]">
+                                CAKUPAN WILAYAH
+                              </label>
+                              <input
+                                type="text"
+                                value={zone.description}
+                                onChange={(e) =>
+                                  updateZone(zoneIdx, {
+                                    description: e.target.value,
+                                  })
+                                }
+                                placeholder="Jakarta, Bogor, Depok, Tangerang, Bekasi"
+                                className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 text-[16px] sm:text-[13px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/60 focus:border-[#F5F5F5] focus:outline-none"
+                              />
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                              <label className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#A3A3A3]">
+                                TARIF ONGKIR (RP)
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                step={1000}
+                                value={zone.priceIdr}
+                                onChange={(e) => {
+                                  const parsed = Math.max(
+                                    0,
+                                    Math.round(Number(e.target.value) || 0)
+                                  );
+                                  updateZone(zoneIdx, { priceIdr: parsed });
+                                }}
+                                aria-label={`Tarif ongkir ${zone.label || zoneIdx + 1}`}
+                                className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 font-mono tabular-nums text-[16px] sm:text-[13px] text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
+                              />
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => removeZone(zoneIdx)}
+                              disabled={zones.length <= 1}
+                              aria-label={`Hapus zona ${zone.label || zoneIdx + 1}`}
+                              title={
+                                zones.length <= 1
+                                  ? 'Minimal 1 zona pengiriman harus aktif'
+                                  : 'Hapus zona pengiriman'
+                              }
+                              className="min-h-[44px] min-w-[44px] border border-[#3A3A3A] bg-[#101010] text-[#A3A3A3] hover:text-[#FF7B7B] hover:border-[#FF7B7B] disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
+
               <div className="border-t border-[#242424] pt-5 flex flex-col gap-4">
                 <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
                   PENGATURAN CHECKOUT WHATSAPP &amp; RESET
@@ -1461,6 +1759,14 @@ export function AdminPanel({
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {activeTab === 'orders' && (
+          <div className="pt-2">
+            <AdminOrdersTab
+              onPendingCountChange={setPendingOrdersCount}
+            />
           </div>
         )}
       </main>
