@@ -23,6 +23,12 @@ import {
   formatWhatsappDisplay,
   getOptionPriceIdr,
 } from '../data/portfolio';
+import {
+  CheckoutFormDraft,
+  clearCheckoutDraft,
+  readCheckoutDraft,
+  writeCheckoutDraft,
+} from '../lib/checkoutStorage';
 import { createOrder } from '../lib/storeApi';
 import { EditorialImage } from './EditorialImage';
 
@@ -47,6 +53,8 @@ interface BagDrawerProps {
   onClearBag: () => void;
   onOrderCreated: (order: PublicOrderStatusView, verificationContact: string) => void;
   onOpenOrderLookup: () => void;
+  resumableOrder?: PublicOrderStatusView | null;
+  onResumeOrder?: () => void;
 }
 
 interface WhatsappFallbackOrder {
@@ -108,21 +116,78 @@ export function BagDrawer({
   onClearBag,
   onOrderCreated,
   onOpenOrderLookup,
+  resumableOrder,
+  onResumeOrder,
 }: BagDrawerProps) {
-  const [customerName, setCustomerName] = useState('');
-  const [customerEmail, setCustomerEmail] = useState('');
-  const [customerWhatsapp, setCustomerWhatsapp] = useState('');
-  const [shippingAddress, setShippingAddress] = useState('');
-  const [shippingCity, setShippingCity] = useState('');
-  const [selectedZoneId, setSelectedZoneId] = useState(
-    shippingZones[0]?.id || 'jabodetabek'
+  const defaultZoneId = shippingZones[0]?.id || 'jabodetabek';
+  const [initialDraft] = useState<CheckoutFormDraft | null>(() =>
+    readCheckoutDraft()
   );
-  const [customerNote, setCustomerNote] = useState('');
+  const [customerName, setCustomerName] = useState(
+    () => initialDraft?.customerName ?? ''
+  );
+  const [customerEmail, setCustomerEmail] = useState(
+    () => initialDraft?.customerEmail ?? ''
+  );
+  const [customerWhatsapp, setCustomerWhatsapp] = useState(
+    () => initialDraft?.customerWhatsapp ?? ''
+  );
+  const [shippingAddress, setShippingAddress] = useState(
+    () => initialDraft?.shippingAddress ?? ''
+  );
+  const [shippingCity, setShippingCity] = useState(
+    () => initialDraft?.shippingCity ?? ''
+  );
+  const [selectedZoneId, setSelectedZoneId] = useState(() => {
+    const savedZone = initialDraft?.selectedZoneId;
+    if (savedZone && shippingZones.some((zone) => zone.id === savedZone)) {
+      return savedZone;
+    }
+    return defaultZoneId;
+  });
+  const [customerNote, setCustomerNote] = useState(
+    () => initialDraft?.customerNote ?? ''
+  );
   const [isSubmittingQris, setIsSubmittingQris] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [waFallbackOrder, setWaFallbackOrder] =
     useState<WhatsappFallbackOrder | null>(null);
+
+  useEffect(() => {
+    const hasDraftInput =
+      Boolean(customerName) ||
+      Boolean(customerEmail) ||
+      Boolean(customerWhatsapp) ||
+      Boolean(shippingAddress) ||
+      Boolean(shippingCity) ||
+      Boolean(customerNote) ||
+      (Boolean(selectedZoneId) && selectedZoneId !== defaultZoneId);
+
+    if (!hasDraftInput) {
+      clearCheckoutDraft();
+      return;
+    }
+
+    writeCheckoutDraft({
+      customerName,
+      customerEmail,
+      customerWhatsapp,
+      shippingAddress,
+      shippingCity,
+      selectedZoneId,
+      customerNote,
+    });
+  }, [
+    customerName,
+    customerEmail,
+    customerWhatsapp,
+    shippingAddress,
+    shippingCity,
+    selectedZoneId,
+    customerNote,
+    defaultZoneId,
+  ]);
 
   useEffect(() => {
     if (!shippingZones.some((z) => z.id === selectedZoneId)) {
@@ -181,6 +246,7 @@ export function BagDrawer({
       });
       const verificationContact =
         customerEmail.trim() || customerWhatsapp.trim();
+      setCustomerNote('');
       onClearBag();
       onClose();
       onOrderCreated(order, verificationContact);
@@ -285,6 +351,35 @@ export function BagDrawer({
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
+          {!waFallbackOrder &&
+            resumableOrder &&
+            (resumableOrder.status === 'PENDING_PAYMENT' ||
+              resumableOrder.status === 'REJECTED') &&
+            onResumeOrder && (
+              <div className="mb-5 border border-[#234B8A] bg-[#0B111C] p-4 flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
+                  <span className="font-mono text-[10px] tracking-[0.8px] uppercase text-[#5C85C7]">
+                    TAGIHAN AKTIF ({resumableOrder.orderCode})
+                  </span>
+                  <p className="text-[12px] leading-[17px] text-[#E5E5E5]">
+                    Tagihan QRIS ini belum selesai dibayar. Buka kembali kode
+                    QRIS sebelum membuat pesanan baru agar tidak terjadi
+                    duplikasi order.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onResumeOrder();
+                  }}
+                  className="min-h-[44px] w-full bg-[#234B8A] hover:bg-[#1B3A6D] border border-[#5C85C7] text-[#F5F5F5] font-mono text-[11px] uppercase tracking-[0.6px] px-4 transition-colors cursor-pointer"
+                >
+                  BUKA TAGIHAN {resumableOrder.orderCode}
+                </button>
+              </div>
+            )}
+
           {waFallbackOrder ? (
             <div className="border border-[#242424] bg-[#101010] p-5 sm:p-6 flex flex-col gap-4">
               <span className="font-mono text-[11px] uppercase text-[#5C85C7]">

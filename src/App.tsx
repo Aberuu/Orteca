@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { AdminPanel } from './components/AdminPanel';
 import { BagDrawer, BagItem } from './components/BagDrawer';
 import { CareFaqSection } from './components/CareFaqSection';
@@ -15,6 +16,7 @@ import {
   DEFAULT_STORE_DATA,
   FEATURED_ON_SALE_WORK,
   HERO_PROFILE_IMAGE,
+  ORDER_STATUS_META,
   PhotoWork,
   PrintSizeOption,
   StoreData,
@@ -23,7 +25,16 @@ import {
   migrateLegacyStoreData,
   normalizePromoAutoHideSeconds,
 } from './data/portfolio';
-import { fetchStoreData } from './lib/storeApi';
+import {
+  clearSavedActiveOrder,
+  readOrderCodeFromUrl,
+  readSavedActiveOrder,
+  readSavedBagEntries,
+  syncOrderCodeInUrl,
+  writeSavedActiveOrder,
+  writeSavedBagEntries,
+} from './lib/checkoutStorage';
+import { fetchStoreData, lookupOrderStatus } from './lib/storeApi';
 
 const STORE_CACHE_KEY = 'orteca_store_cache_v1';
 
@@ -91,13 +102,180 @@ export default function App() {
   } | null>(null);
   const [bagOpen, setBagOpen] = useState(false);
   const [bagItems, setBagItems] = useState<BagItem[]>([]);
+  const [bagBannerDismissed, setBagBannerDismissed] = useState(false);
   const [activeOrder, setActiveOrder] = useState<PublicOrderStatusView | null>(
     null
   );
+  const [resumableOrder, setResumableOrder] =
+    useState<PublicOrderStatusView | null>(null);
   const [orderContact, setOrderContact] = useState('');
+  const [urlOrderCodePrefill, setUrlOrderCodePrefill] = useState<string | null>(
+    () => readOrderCodeFromUrl()
+  );
   const [orderLookupOpen, setOrderLookupOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [popupDismissed, setPopupDismissed] = useState(false);
+  const bagHydratedRef = useRef(false);
+  const orderRecoveryAttemptedRef = useRef(false);
+
+  const syncOrderPersistence = (
+    order: PublicOrderStatusView | null,
+    contact?: string
+  ) => {
+    const resolvedContact = (contact ?? orderContact).trim();
+    if (!order || order.status === 'SHIPPED' || order.status === 'CANCELLED') {
+      setResumableOrder(null);
+      setUrlOrderCodePrefill(null);
+      clearSavedActiveOrder();
+      syncOrderCodeInUrl(null);
+      return;
+    }
+
+    setResumableOrder(order);
+    setUrlOrderCodePrefill(order.orderCode);
+    if (resolvedContact) {
+      writeSavedActiveOrder(order.orderCode, resolvedContact);
+    }
+    syncOrderCodeInUrl(order.orderCode);
+  };
+
+  useEffect(() => {
+    if (!isStoreReady || bagHydratedRef.current) return;
+    bagHydratedRef.current = true;
+
+    const savedEntries = readSavedBagEntries();
+    if (savedEntries.length === 0) return;
+
+    const restoredItems: BagItem[] = [];
+    for (const entry of savedEntries) {
+      const work = storeData.products.find((p) => p.id === entry.productId);
+      if (!work || work.status === 'SOLD_OUT') continue;
+      const size = work.sizes.find((s) => s.label === entry.sizeLabel);
+      if (!size) continue;
+
+      const isAllowedType =
+        entry.orderType === 'PRE-ORDER'
+          ? work.status === 'BOTH' || work.status === 'PRE_ORDER'
+          : work.status === 'BOTH' || work.status === 'ON_SALE';
+      if (!isAllowedType) continue;
+
+      const key = `${work.id}-${size.label}-${entry.orderType}`;
+      if (restoredItems.some((item) => item.key === key)) continue;
+
+      restoredItems.push({
+        key,
+        work,
+        size,
+        orderType: entry.orderType,
+        quantity: entry.quantity,
+      });
+    }
+
+    if (restoredItems.length > 0) {
+      setBagItems(restoredItems);
+    } else {
+      writeSavedBagEntries([]);
+    }
+  }, [isStoreReady, storeData.products]);
+
+  useEffect(() => {
+    if (!bagHydratedRef.current) return;
+    writeSavedBagEntries(
+      bagItems.map((item) => ({
+        productId: item.work.id,
+        sizeLabel: item.size.label,
+        orderType: item.orderType,
+        quantity: item.quantity,
+      }))
+    );
+  }, [bagItems]);
+
+  useEffect(() => {
+    if (!isStoreReady || isAdminRoute || orderRecoveryAttemptedRef.current) {
+      return;
+    }
+    orderRecoveryAttemptedRef.current = true;
+
+    const urlOrderCode = readOrderCodeFromUrl();
+    const savedOrder = readSavedActiveOrder();
+
+    if (savedOrder && (!urlOrderCode || urlOrderCode === savedOrder.orderCode)) {
+      let active = true;
+      lookupOrderStatus(savedOrder.orderCode, savedOrder.contact)
+        .then((latestOrder) => {
+          if (!active) return;
+          if (
+            latestOrder.status === 'SHIPPED' ||
+            latestOrder.status === 'CANCELLED'
+          ) {
+            setResumableOrder(null);
+            setUrlOrderCodePrefill(null);
+            clearSavedActiveOrder();
+            syncOrderCodeInUrl(null);
+            return;
+          }
+
+          setOrderContact(savedOrder.contact);
+          setResumableOrder(latestOrder);
+          setUrlOrderCodePrefill(latestOrder.orderCode);
+          writeSavedActiveOrder(latestOrder.orderCode, savedOrder.contact);
+          syncOrderCodeInUrl(latestOrder.orderCode);
+
+          if (
+            latestOrder.status === 'PENDING_PAYMENT' ||
+            latestOrder.status === 'REJECTED'
+          ) {
+            setActiveOrder(latestOrder);
+          }
+        })
+        .catch((err) => {
+          if (!active) return;
+          const message = err instanceof Error ? err.message.toLowerCase() : '';
+          if (
+            message.includes('tidak ditemukan') ||
+            message.includes('tidak cocok')
+          ) {
+            clearSavedActiveOrder();
+            syncOrderCodeInUrl(null);
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }
+
+    if (urlOrderCode) {
+      if (savedOrder && savedOrder.orderCode !== urlOrderCode) {
+        clearSavedActiveOrder();
+      }
+      setUrlOrderCodePrefill(urlOrderCode);
+      setOrderLookupOpen(true);
+    }
+  }, [isStoreReady, isAdminRoute]);
+
+  const handleOpenResumableOrder = () => {
+    if (!resumableOrder) return;
+    setActiveOrder(resumableOrder);
+    const contact = orderContact.trim();
+    if (!contact) return;
+
+    lookupOrderStatus(resumableOrder.orderCode, contact)
+      .then((latest) => {
+        syncOrderPersistence(latest, contact);
+        setActiveOrder(latest);
+      })
+      .catch(() => {
+        // Keep cached resumableOrder visible if background refresh fails
+      });
+  };
+
+  const handleDismissResumableOrder = () => {
+    setResumableOrder(null);
+    setOrderContact('');
+    setUrlOrderCodePrefill(null);
+    clearSavedActiveOrder();
+    syncOrderCodeInUrl(null);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -155,6 +333,7 @@ export default function App() {
     size: PrintSizeOption,
     orderType: 'PURCHASE' | 'PRE-ORDER'
   ) => {
+    setBagBannerDismissed(false);
     const key = `${work.id}-${size.label}-${orderType}`;
     setBagItems((prev) => {
       const existing = prev.find((item) => item.key === key);
@@ -276,7 +455,7 @@ export default function App() {
         onOpenAdmin={handleOpenAdmin}
       />
 
-      {!popupDismissed && (
+      {!popupDismissed && !activeOrder && !resumableOrder && (bagItems.length === 0 || bagBannerDismissed) && (
         <PromoPopup
           key={`${storeData.promoPopup.position}-${storeData.promoPopup.targetWorkId}-${normalizePromoAutoHideSeconds(storeData.promoPopup.autoHideSeconds)}`}
           config={storeData.promoPopup}
@@ -285,6 +464,79 @@ export default function App() {
           onDismiss={() => setPopupDismissed(true)}
         />
       )}
+
+      {(() => {
+        if (activeOrder || bagOpen || toastMessage) return null;
+
+        const barConfig = resumableOrder
+          ? {
+              ariaLabel: 'Pengingat pesanan aktif',
+              borderClass: 'border-[#234B8A]',
+              kickerClass: 'text-[#5C85C7]',
+              kicker:
+                resumableOrder.status === 'PENDING_PAYMENT' ||
+                resumableOrder.status === 'REJECTED'
+                  ? `TAGIHAN AKTIF · ${resumableOrder.orderCode}`
+                  : `STATUS PO · ${resumableOrder.orderCode}`,
+              subtitle: `${ORDER_STATUS_META[resumableOrder.status].shortLabel} · ${formatPriceIdr(resumableOrder.totalIdr)}`,
+              actionLabel: 'LANJUTKAN',
+              actionClass:
+                'bg-[#234B8A] hover:bg-[#1B3A6D] border border-[#5C85C7] text-[#F5F5F5]',
+              onAction: handleOpenResumableOrder,
+              dismissAriaLabel: 'Tutup pengingat pesanan',
+              onDismiss: handleDismissResumableOrder,
+            }
+          : bagItems.length > 0 && !bagBannerDismissed
+            ? {
+                ariaLabel: 'Pengingat tas belanja',
+                borderClass: 'border-[#3A3A3A]',
+                kickerClass: 'text-[#F5F5F5]',
+                kicker: `TAS TERSIMPAN · ${bagItems.reduce((sum, item) => sum + item.quantity, 0)} ITEM`,
+                subtitle: 'Draf pesanan siap dilanjutkan',
+                actionLabel: 'BUKA BAG',
+                actionClass: 'bg-[#F5F5F5] hover:bg-[#D4D4D4] text-[#090909]',
+                onAction: () => setBagOpen(true),
+                dismissAriaLabel: 'Tutup pengingat tas',
+                onDismiss: () => setBagBannerDismissed(true),
+              }
+            : null;
+
+        if (!barConfig) return null;
+
+        return (
+          <div
+            role="region"
+            aria-label={barConfig.ariaLabel}
+            className={`fixed bottom-4 inset-x-4 sm:inset-x-auto sm:bottom-6 sm:left-6 sm:min-w-[460px] sm:max-w-[540px] z-40 bg-[#090909] border ${barConfig.borderClass} shadow-[0_12px_36px_rgba(0,0,0,0.75)] px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto] sm:flex sm:items-center sm:justify-between gap-x-3 gap-y-2.5`}
+          >
+            <div className="min-w-0 flex flex-col gap-0.5 sm:flex-1">
+              <span
+                className={`font-mono text-[10px] leading-[14px] tracking-[0.7px] uppercase ${barConfig.kickerClass} truncate`}
+              >
+                {barConfig.kicker}
+              </span>
+              <span className="font-mono text-[11px] leading-[15px] tracking-[0.3px] uppercase text-[#E5E5E5] truncate">
+                {barConfig.subtitle}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={barConfig.onDismiss}
+              aria-label={barConfig.dismissAriaLabel}
+              className="sm:order-3 min-w-[44px] min-h-[44px] inline-flex items-center justify-center border border-[#2A2A2A] hover:border-[#F5F5F5] text-[#A3A3A3] hover:text-[#F5F5F5] transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={barConfig.onAction}
+              className={`col-span-2 sm:col-span-1 sm:order-2 min-h-[44px] px-4 ${barConfig.actionClass} font-mono text-[11px] uppercase tracking-[0.6px] transition-colors cursor-pointer whitespace-nowrap shrink-0`}
+            >
+              {barConfig.actionLabel}
+            </button>
+          </div>
+        );
+      })()}
 
       {toastMessage && (
         <div
@@ -330,6 +582,8 @@ export default function App() {
         whatsappNumber={storeData.whatsappNumber}
         qrisSettings={storeData.qrisSettings}
         shippingZones={storeData.shippingZones}
+        resumableOrder={resumableOrder}
+        onResumeOrder={handleOpenResumableOrder}
         onClose={() => setBagOpen(false)}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
@@ -337,6 +591,7 @@ export default function App() {
         onOrderCreated={(order, contact) => {
           setActiveOrder(order);
           setOrderContact(contact);
+          syncOrderPersistence(order, contact);
         }}
         onOpenOrderLookup={() => setOrderLookupOpen(true)}
       />
@@ -348,18 +603,25 @@ export default function App() {
         onOrderUpdated={(updatedOrder, contact) => {
           setActiveOrder(updatedOrder);
           if (contact) setOrderContact(contact);
+          syncOrderPersistence(updatedOrder, contact);
         }}
         onClose={() => setActiveOrder(null)}
       />
 
       <OrderLookupModal
         isOpen={orderLookupOpen}
-        initialOrderCode={activeOrder?.orderCode}
+        initialOrderCode={
+          activeOrder?.orderCode ??
+          resumableOrder?.orderCode ??
+          urlOrderCodePrefill ??
+          undefined
+        }
         initialContact={orderContact}
         onOrderFound={(foundOrder, contact) => {
           setOrderLookupOpen(false);
           setActiveOrder(foundOrder);
           setOrderContact(contact);
+          syncOrderPersistence(foundOrder, contact);
         }}
         onClose={() => setOrderLookupOpen(false)}
       />
