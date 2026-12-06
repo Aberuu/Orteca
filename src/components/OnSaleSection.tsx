@@ -139,7 +139,10 @@ export function OnSaleSection({
           aria-label="Product purchase"
           className="w-full flex flex-col lg:flex-row lg:items-end justify-between gap-5 sm:gap-6 pt-8 sm:pt-12 pb-2"
         >
-          <div key={selectedWork.id} className="edition-text-fade flex flex-col gap-1.5 max-w-xl">
+          <div
+            key={selectedWork.id}
+            className="edition-text-fade flex flex-col gap-1.5 flex-1 min-w-0 max-w-md xl:max-w-lg"
+          >
             <span className="text-[11px] leading-[14px] tracking-[0.6px] uppercase text-[#F5F5F5]">
               {selectedWork.seriesLabel} &middot; {selectedWork.year}
             </span>
@@ -151,9 +154,9 @@ export function OnSaleSection({
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-5 w-full lg:w-auto">
-            <div className="flex flex-wrap items-end justify-between sm:justify-start gap-4">
-              <div className="flex flex-col gap-1 pr-2">
+          <div className="flex flex-col md:flex-row md:items-end gap-4 md:gap-5 w-full lg:w-auto lg:shrink-0">
+            <div className="flex flex-wrap sm:flex-nowrap items-end justify-between sm:justify-start gap-x-4 gap-y-3 shrink-0">
+              <div className="flex flex-col gap-1 pr-1 shrink-0">
                 <span className="text-[11px] leading-[14px] tracking-[0.6px] uppercase text-[#C4C4C4]">
                   {currentPriceIdr > 0
                     ? 'EDITION PRICE'
@@ -170,7 +173,7 @@ export function OnSaleSection({
               </div>
 
               <div
-                className="flex flex-wrap items-center gap-2"
+                className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0"
                 role="group"
                 aria-label="Garment size"
               >
