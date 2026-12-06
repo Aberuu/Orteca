@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   PhotoWork,
@@ -10,6 +10,7 @@ import { EditorialImage } from './EditorialImage';
 
 interface LightboxModalProps {
   work: PhotoWork | null;
+  initialView?: 'edition' | 'gallery';
   allWorks: PhotoWork[];
   onClose: () => void;
   onNavigate: (work: PhotoWork) => void;
@@ -23,12 +24,28 @@ interface LightboxModalProps {
 
 export function LightboxModal({
   work,
+  initialView = 'edition',
   allWorks,
   onClose,
   onNavigate,
   onSelectForEdition,
   onAddToBag,
 }: LightboxModalProps) {
+  const hasSeparateGalleryPhoto = Boolean(
+    work?.galleryImage?.trim() &&
+      work.galleryImage.trim() !== work.image.trim()
+  );
+  const selectionKey = work ? `${work.id}:${initialView}` : '';
+  const defaultView: 'edition' | 'gallery' =
+    initialView === 'gallery' && hasSeparateGalleryPhoto ? 'gallery' : 'edition';
+  const [overrideView, setOverrideView] = useState<{
+    key: string;
+    view: 'edition' | 'gallery';
+  } | null>(null);
+  const activeView =
+    overrideView && overrideView.key === selectionKey
+      ? overrideView.view
+      : defaultView;
   useEffect(() => {
     if (!work) return;
 
@@ -50,7 +67,12 @@ export function LightboxModal({
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => {
+    const activeImageSrc =
+    activeView === 'gallery' && hasSeparateGalleryPhoto && work.galleryImage
+      ? work.galleryImage
+      : work.image;
+
+  return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -63,6 +85,11 @@ export function LightboxModal({
     allWorks[(currentIndex - 1 + allWorks.length) % allWorks.length];
   const nextWork = allWorks[(currentIndex + 1) % allWorks.length];
   const defaultSize = work.sizes[0];
+
+  const activeImageSrc =
+    activeView === 'gallery' && hasSeparateGalleryPhoto && work.galleryImage
+      ? work.galleryImage
+      : work.image;
 
   return (
     <div
@@ -113,13 +140,52 @@ export function LightboxModal({
 
       {/* Main Content */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 py-4 sm:py-6 overflow-y-auto items-center max-w-screen-xl mx-auto w-full">
-        <div className="lg:col-span-7 flex items-center justify-center bg-[#050505] border border-[#242424] h-[40svh] sm:h-[52vh] lg:h-[72vh] overflow-hidden">
-          <EditorialImage
-            src={work.image}
-            alt={work.alt}
-            fallbackTitle={work.printTitle}
-            className="w-full h-full object-contain"
-          />
+        <div className="lg:col-span-7 flex flex-col gap-2.5">
+          <div className="flex items-center justify-center bg-[#050505] border border-[#242424] h-[36svh] sm:h-[48vh] lg:h-[68vh] overflow-hidden">
+            <EditorialImage
+              src={activeImageSrc}
+              alt={work.alt}
+              fallbackTitle={work.printTitle}
+              className="w-full h-full object-contain"
+            />
+          </div>
+
+          {hasSeparateGalleryPhoto && (
+            <div
+              role="group"
+              aria-label="Pilih foto tampilan Lightbox"
+              className="flex flex-wrap items-center gap-2"
+            >
+              <button
+                type="button"
+                aria-pressed={activeView === 'gallery'}
+                onClick={() =>
+                  setOverrideView({ key: selectionKey, view: 'gallery' })
+                }
+                className={`min-h-[44px] px-3.5 border font-mono text-[11px] uppercase tracking-[0.4px] transition-colors cursor-pointer ${
+                  activeView === 'gallery'
+                    ? 'border-[#5C85C7] bg-[#142238] text-[#F5F5F5]'
+                    : 'border-[#2A2A2A] bg-[#090909] text-[#C4C4C4] hover:border-[#F5F5F5] hover:text-[#F5F5F5]'
+                }`}
+              >
+                FOTO GALLERY
+              </button>
+              <button
+                type="button"
+                aria-pressed={activeView === 'edition'}
+                onClick={() =>
+                  setOverrideView({ key: selectionKey, view: 'edition' })
+                }
+                className={`min-h-[44px] px-3.5 border font-mono text-[11px] uppercase tracking-[0.4px] transition-colors cursor-pointer ${
+                  activeView === 'edition'
+                    ? 'border-[#5C85C7] bg-[#142238] text-[#F5F5F5]'
+                    : 'border-[#2A2A2A] bg-[#090909] text-[#C4C4C4] hover:border-[#F5F5F5] hover:text-[#F5F5F5]'
+                }`}
+              >
+                FOTO EDITION
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="lg:col-span-5 flex flex-col justify-between gap-6">

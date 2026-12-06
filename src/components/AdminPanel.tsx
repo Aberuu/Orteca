@@ -1,6 +1,7 @@
 import {
   ChangeEvent,
   FormEvent,
+  ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -123,16 +124,26 @@ interface ImageUploadFieldProps {
   label: string;
   helper?: string;
   value: string;
+  previewSrc?: string;
+  placeholder?: string;
   fallbackTitle: string;
+  statusBadge?: { label: string; active: boolean };
+  headerAction?: ReactNode;
   onChange: (nextUrl: string) => void;
+  onUploaded?: (nextUrl: string) => void;
 }
 
 function ImageUploadField({
   label,
   helper,
   value,
+  previewSrc,
+  placeholder = '/src/assets/images/... atau https://...',
   fallbackTitle,
+  statusBadge,
+  headerAction,
   onChange,
+  onUploaded,
 }: ImageUploadFieldProps) {
   const inputId = useId();
   const fileId = useId();
@@ -148,6 +159,7 @@ function ImageUploadField({
     try {
       const uploadedUrl = await uploadImageFile(file);
       onChange(uploadedUrl);
+      onUploaded?.(uploadedUrl);
     } catch (err) {
       setUploadError(
         err instanceof Error ? err.message : 'Gagal mengunggah gambar.'
@@ -158,9 +170,9 @@ function ImageUploadField({
   };
 
   return (
-    <div className="border border-[#242424] bg-[#090909] p-3.5 flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+    <div className="border border-[#242424] bg-[#090909] p-3.5 flex flex-col justify-between gap-3 h-full">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
           <label
             htmlFor={inputId}
             className="block font-mono text-[11px] uppercase tracking-[0.4px] text-[#F5F5F5]"
@@ -173,11 +185,22 @@ function ImageUploadField({
             </p>
           )}
         </div>
+        {statusBadge && (
+          <span
+            className={`px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.4px] border shrink-0 ${
+              statusBadge.active
+                ? 'border-[#5C85C7] bg-[#142238] text-[#F5F5F5]'
+                : 'border-[#2C2C2C] bg-[#101010] text-[#C4C4C4]'
+            }`}
+          >
+            {statusBadge.label}
+          </span>
+        )}
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 items-start">
         <EditorialImage
-          src={value}
+          src={previewSrc ?? value}
           alt={fallbackTitle}
           fallbackTitle={fallbackTitle}
           className="w-24 h-28 object-cover shrink-0 border border-[#242424]"
@@ -203,6 +226,7 @@ function ImageUploadField({
               onChange={handleFileChange}
               className="sr-only"
             />
+            {headerAction}
           </div>
 
           <input
@@ -210,8 +234,8 @@ function ImageUploadField({
             type="text"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="/src/assets/images/... atau https://..."
-            className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 font-mono text-[11px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
+            placeholder={placeholder}
+            className="w-full min-h-[44px] bg-[#101010] border border-[#3A3A3A] px-3 py-2 font-mono text-[16px] sm:text-[11px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
           />
 
           {uploadError && (
@@ -1038,59 +1062,93 @@ export function AdminPanel({
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-4">
-                  <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
-                    FOTO SECTION 2 (#EDITION / GAMBAR 1) &amp; SECTION 3 (#GALLERY / GAMBAR 2)
-                  </h3>
+                {(() => {
+                  const hasSeparateGalleryPhoto = Boolean(
+                    selectedProduct.galleryImage?.trim() &&
+                      selectedProduct.galleryImage.trim() !==
+                        selectedProduct.image.trim()
+                  );
+                  const galleryPreviewSrc = selectedProduct.galleryImage?.trim()
+                    ? selectedProduct.galleryImage
+                    : selectedProduct.image;
 
-                  <ImageUploadField
-                    label="Foto Utama: Section 2 (#edition, Gambar 1)"
-                    helper="Dipakai sebagai foto utama di Section 2 (#edition), Lightbox, dan secara default di Galeri Section 3."
-                    value={selectedProduct.image}
-                    fallbackTitle={selectedProduct.printTitle}
-                    onChange={(url) =>
-                      updateProduct(selectedProduct.id, (w) => ({
-                        ...w,
-                        image: url,
-                      }))
-                    }
-                  />
+                  return (
+                    <div className="flex flex-col gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                          FOTO SECTION 2 (#EDITION / GAMBAR 1) &amp; SECTION 3 (#GALLERY / GAMBAR 2)
+                        </h3>
+                        <span
+                          className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.4px] border ${
+                            hasSeparateGalleryPhoto
+                              ? 'border-[#5C85C7] bg-[#142238] text-[#F5F5F5]'
+                              : 'border-[#2C2C2C] bg-[#090909] text-[#A3A3A3]'
+                          }`}
+                        >
+                          {hasSeparateGalleryPhoto
+                            ? 'STATUS: 2 FOTO TERPISAH'
+                            : 'STATUS: 1 FOTO BERSAMA'}
+                        </span>
+                      </div>
 
-                  <div className="border border-[#242424] bg-[#090909] p-3.5 flex flex-col gap-3">
-                    <label className="flex items-center gap-3 min-h-[44px] text-[13px] text-[#F5F5F5]">
-                      <input
-                        type="checkbox"
-                        checked={!selectedProduct.galleryImage}
-                        onChange={(e) =>
-                          updateProduct(selectedProduct.id, (w) => ({
-                            ...w,
-                            galleryImage: e.target.checked ? undefined : w.image,
-                          }))
-                        }
-                        className="w-4 h-4 accent-[#234B8A]"
-                      />
-                      <span>
-                        Gunakan foto yang sama untuk Section 3 (#gallery / Gambar 2)
-                      </span>
-                    </label>
+                      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+                        <ImageUploadField
+                          label="Foto Utama: Section 2 (#edition, Gambar 1)"
+                          helper="Dipakai di Section 2 (#edition), Pop-up Promo, dan fallback default Section 3."
+                          value={selectedProduct.image}
+                          fallbackTitle={selectedProduct.printTitle}
+                          statusBadge={{
+                            label: 'SECTION 2 · EDITION',
+                            active: true,
+                          }}
+                          onChange={(url) =>
+                            updateProduct(selectedProduct.id, (w) => ({
+                              ...w,
+                              image: url,
+                            }))
+                          }
+                          onUploaded={() => setCropMode('edition')}
+                        />
 
-                    {selectedProduct.galleryImage !== undefined && (
-                      <ImageUploadField
-                        label="Foto Khusus: Section 3 (#gallery, Gambar 2)"
-                        helper="Opsional jika Anda ingin menampilkan foto berbeda di kolom Galeri."
-                        value={selectedProduct.galleryImage}
-                        fallbackTitle={selectedProduct.seriesTitle}
-                        onChange={(url) =>
-                          updateProduct(selectedProduct.id, (w) => ({
-                            ...w,
-                            galleryImage: url,
-                          }))
-                        }
-                      />
-                    )}
-                  </div>
+                        <ImageUploadField
+                          label="Foto Khusus: Section 3 (#gallery, Gambar 2)"
+                          helper="Upload atau tempel URL foto berbeda khusus untuk kartu Section 3 (#gallery)."
+                          value={selectedProduct.galleryImage ?? ''}
+                          previewSrc={galleryPreviewSrc}
+                          placeholder="Kosong = ikuti Foto Edition, atau upload / tempel URL foto Gallery"
+                          fallbackTitle={selectedProduct.seriesTitle}
+                          statusBadge={
+                            hasSeparateGalleryPhoto
+                              ? { label: 'FOTO TERPISAH AKTIF', active: true }
+                              : { label: 'MENGIKUTI EDITION', active: false }
+                          }
+                          headerAction={
+                            hasSeparateGalleryPhoto ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateProduct(selectedProduct.id, (w) => ({
+                                    ...w,
+                                    galleryImage: undefined,
+                                  }))
+                                }
+                                className="min-h-[44px] px-3 border border-[#3A3A3A] bg-[#101010] font-mono text-[10px] uppercase text-[#C4C4C4] hover:border-[#F5F5F5] hover:text-[#F5F5F5] transition-colors whitespace-nowrap"
+                              >
+                                SAMAKAN DENGAN EDITION
+                              </button>
+                            ) : undefined
+                          }
+                          onChange={(url) =>
+                            updateProduct(selectedProduct.id, (w) => ({
+                              ...w,
+                              galleryImage: url.trim() ? url : undefined,
+                            }))
+                          }
+                          onUploaded={() => setCropMode('gallery')}
+                        />
+                      </div>
 
-                  <div className="border border-[#242424] bg-[#090909] p-4 flex flex-col gap-4">
+                      <div className="border border-[#242424] bg-[#090909] p-4 flex flex-col gap-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h4 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
@@ -1166,6 +1224,8 @@ export function AdminPanel({
                     />
                   </div>
                 </div>
+                  );
+                })()}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <TextField

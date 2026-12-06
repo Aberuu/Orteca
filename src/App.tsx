@@ -85,7 +85,10 @@ export default function App() {
         ? FEATURED_ON_SALE_WORK.id
         : initialCache?.products[0]?.id ?? FEATURED_ON_SALE_WORK.id
   );
-  const [lightboxWork, setLightboxWork] = useState<PhotoWork | null>(null);
+  const [lightboxState, setLightboxState] = useState<{
+    work: PhotoWork;
+    initialView: 'edition' | 'gallery';
+  } | null>(null);
   const [bagOpen, setBagOpen] = useState(false);
   const [bagItems, setBagItems] = useState<BagItem[]>([]);
   const [activeOrder, setActiveOrder] = useState<PublicOrderStatusView | null>(
@@ -244,7 +247,9 @@ export default function App() {
       <HeroSection
         heroMedia={storeData.heroMedia}
         products={storeData.products}
-        onInspectWork={setLightboxWork}
+        onInspectWork={(work) =>
+          setLightboxState({ work, initialView: 'edition' })
+        }
         onOpenOrderLookup={() => setOrderLookupOpen(true)}
       />
 
@@ -257,7 +262,9 @@ export default function App() {
 
       <GallerySection
         works={storeData.products}
-        onInspectWork={setLightboxWork}
+        onInspectWork={(work) =>
+          setLightboxState({ work, initialView: 'gallery' })
+        }
       />
 
       <CareFaqSection />
@@ -302,10 +309,16 @@ export default function App() {
       )}
 
       <LightboxModal
-        work={lightboxWork}
+        work={lightboxState?.work ?? null}
+        initialView={lightboxState?.initialView ?? 'edition'}
         allWorks={allInspectableWorks}
-        onClose={() => setLightboxWork(null)}
-        onNavigate={setLightboxWork}
+        onClose={() => setLightboxState(null)}
+        onNavigate={(work) =>
+          setLightboxState((prev) => ({
+            work,
+            initialView: prev?.initialView ?? 'edition',
+          }))
+        }
         onSelectForEdition={scrollToEditionWithWork}
         onAddToBag={handleAddToBag}
       />
