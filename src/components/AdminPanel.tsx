@@ -114,7 +114,7 @@ const HERO_SLOT_DEFS: {
   },
   {
     keyPrefix: 'profile',
-    heading: 'Hero Kiri Inset (Dekat Headline + Aksen X)',
+    heading: 'Hero Kiri Inset (Dekat Headline)',
     helper: 'Foto rasio 3:4 kecil di sebelah headline CREATIVITY HAS NO LIMIT.',
     imageField: 'profileImage',
     titleField: 'profileTitle',

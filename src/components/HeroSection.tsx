@@ -106,7 +106,7 @@ export function HeroSection({
       </header>
 
       <main className="relative flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-2.5 py-4 sm:py-6 items-stretch">
-        <div className="lg:col-span-4 relative z-20 flex flex-col justify-between gap-6 lg:gap-8 lg:pr-2">
+        <div className="lg:col-span-4 flex flex-col justify-between gap-6 lg:gap-8 lg:pr-2">
           <div className="relative grid grid-cols-12 gap-2.5 items-start">
             <div className="col-span-6">
               <h1
@@ -157,19 +157,6 @@ export function HeroSection({
                   />
                 </div>
               </button>
-
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 120 120"
-                className="pointer-events-none absolute -bottom-8 -right-3 sm:-bottom-10 sm:-right-5 lg:-bottom-11 lg:-right-7 z-30 w-20 h-20 sm:w-24 sm:h-24 text-[#5C85C7] hero-chrome-top"
-              >
-                <path
-                  d="M18 102 L102 18 M24 94 L94 24 M14 22 L104 98 M22 14 L98 104"
-                  stroke="currentColor"
-                  strokeWidth="11"
-                  strokeLinecap="square"
-                />
-              </svg>
             </div>
           </div>
 

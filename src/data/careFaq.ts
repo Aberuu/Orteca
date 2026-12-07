@@ -74,56 +74,56 @@ export const CARE_FAQ_CATEGORIES: CareFaqCategory[] = [
   {
     id: 'shipping',
     countLabel: '06',
-    heading: 'ORDER & SHIPPING',
+    heading: 'HOW TO ORDER',
     align: 'count-right',
     items: [
       {
-        id: 'ship-preorder',
+        id: 'order-select',
         indexNumber: '01',
-        title: 'PRE-ORDER PRODUCTION WINDOW',
-        tag: 'PRE-ORDER',
+        title: 'SELECT ARTICLE & GARMENT SIZE',
+        tag: 'STEP 01',
         answer:
-          'Sebagai brand independen berbasis Pre-Order ("Pre-Order Based"), Orteca memproduksi setiap artikel dalam batch terkurasi mengikuti jumlah pesanan masuk alih-alih menimbun stok massal. Seluruh tahapan mulai dari pemotongan bahan, proses sablon grafis, hingga pemeriksaan kualitas jahitan dikerjakan secara bertahap, dengan jadwal pembukaan batch serta pembaruan estimasi penyelesaian produksi yang diinformasikan langsung oleh Admin dan Instagram @orteca.company.',
+          'Pilih artikel yang masih terbuka pada bagian Article Showcase atau Lookbook Gallery, lalu tentukan ukuran baju (misalnya S, M, L, XL, atau XXL) sebelum menekan tombol PRE-ORDER maupun ORDER NOW agar masuk ke Order Bag. Isi keranjang dan draf form Anda tersimpan otomatis di perangkat sehingga tetap aman apabila halaman ter-refresh sebelum checkout.',
       },
       {
-        id: 'ship-ready',
+        id: 'order-form',
         indexNumber: '02',
-        title: 'READY STOCK DISPATCH',
-        tag: 'READY STOCK',
+        title: 'COMPLETE FORM & SHIPPING ZONE',
+        tag: 'STEP 02',
         answer:
-          'Apabila terdapat kuota siap kirim pada etalase Article Showcase atau penyesuaian ketersediaan ukuran, pesanan yang telah dikonfirmasi melalui WhatsApp Admin akan langsung melewati tahap pengecekan akhir kondisi kain dan pelipatan sebelum diserahkan ke pihak kurir. Sementara itu, artikel yang ditandai "Edition Sold Out" merupakan rilisan batch terdahulu yang sudah habis diproduksi dan kini tersimpan sebagai arsip dokumentasi brand.',
+          'Buka panel Order Bag untuk meninjau daftar item dan jumlah pesanan, lalu lengkapi nama pemesan, alamat email aktif, nomor WhatsApp, alamat pengiriman lengkap, kota tujuan, serta zona ongkos kirim (Jabodetabek, Pulau Jawa, atau Luar Jawa). Sistem akan menghitung otomatis subtotal artikel, tarif ongkir zona, serta estimasi tagihan akhir dalam satuan IDR.',
       },
       {
-        id: 'ship-courier',
+        id: 'order-payment',
         indexNumber: '03',
-        title: 'NATIONWIDE & EXPRESS COURIER',
-        tag: 'DELIVERY',
+        title: 'QRIS PAYMENT OR WHATSAPP ADMIN',
+        tag: 'STEP 03',
         answer:
-          'Pengiriman pesanan menjangkau berbagai wilayah di Indonesia menggunakan layanan ekspedisi reguler maupun pengiriman kilat sesuai jangkauan area tujuan dan preferensi Anda saat konfirmasi. Perhitungan biaya kirim ditentukan berdasarkan alamat lengkap serta kota penerima yang disampaikan kepada Admin, dan nomor resi pelacakan paket akan segera dibagikan melalui WhatsApp setelah pesanan berangkat dari lokasi pengiriman.',
+          'Tekan CHECKOUT & BAYAR QRIS untuk menerbitkan kode order (ORT-2026-xxxxxx), kode unik transfer 3 digit, dan kode QRIS dengan batas waktu pembayaran 24 jam. Apabila artikel berlabel harga VIA WA ADMIN (IDR 0), ringkasan pesanan akan diteruskan langsung ke chat WhatsApp Admin resmi (+62 851-3448-2878) untuk konfirmasi harga dan ketersediaan.',
       },
       {
-        id: 'ship-checkout',
+        id: 'order-proof',
         indexNumber: '04',
-        title: 'ORDER CONFIRMATION & WHATSAPP',
-        tag: 'CHECKOUT',
+        title: 'UPLOAD PROOF & TRACK VIA CEK ORDER',
+        tag: 'STEP 04',
         answer:
-          'Mulai pesanan dengan memilih artikel yang masih terbuka beserta ukuran yang diinginkan di bagian Article Showcase atau Lookbook Gallery agar masuk ke panel Order Bag. Lengkapi nama pemesan, nomor WhatsApp aktif, serta kota tujuan pengiriman, lalu tekan tombol kirim untuk meneruskan ringkasan kode referensi (ORT-2026-xxxx) otomatis ke chat WhatsApp Admin resmi (+62 851-3448-2878) tanpa perlu menulis ulang daftar barang.',
+          'Setelah melakukan transfer sesuai nominal total QRIS, unggah foto atau screenshot bukti pembayaran langsung pada jendela modal tagihan. Bila sempat berpindah ke aplikasi m-banking atau e-wallet dan halaman ter-refresh, tagihan aktif otomatis terbuka kembali atau dapat dilacak kapan saja lewat menu CEK ORDER menggunakan kode pesanan serta email/WhatsApp Anda.',
       },
       {
-        id: 'ship-exchange',
+        id: 'order-production',
         indexNumber: '05',
+        title: 'PRE-ORDER BATCH & SHIPPING DISPATCH',
+        tag: 'PRODUCTION',
+        answer:
+          'Setelah pembayaran diverifikasi Admin (LUNAS / PO), pesanan memasuki tahap produksi batch Pre-Order (PRODUKSI PO) atau persiapan pengiriman untuk kuota Ready Stock. Pengiriman menjangkau seluruh Indonesia via ekspedisi reguler maupun kilat, dan nomor resi pelacakan (DIKIRIM) dapat dipantau langsung di CEK ORDER serta dikirim ke WhatsApp/email.',
+      },
+      {
+        id: 'order-support',
+        indexNumber: '06',
         title: 'SIZE EXCHANGE & ISSUE HANDLING',
         tag: 'SUPPORT',
         answer:
-          'Jika terjadi kesalahan pengiriman item, ketidaksesuaian pesanan, atau kendala kondisi fisik saat paket tiba, segera hubungi WhatsApp Admin (+62 851-3448-2878) disertai video unboxing lengkap dari kondisi segel awal tanpa terpotong. Pastikan produk masih dalam keadaan belum dicuci, belum dipakai beraktivitas, serta kelengkapan kemasan tetap utuh agar tim Admin dapat meninjau tindak lanjut penanganan atau penukaran sesuai stok batch yang tersedia.',
-      },
-      {
-        id: 'ship-packaging',
-        indexNumber: '06',
-        title: 'PACKAGING & STORY ARCHIVE',
-        tag: 'UNBOXING',
-        answer:
-          'Setiap paket Orteca disiapkan dengan pelindung luar yang rapi dan tahan lembap agar kaus terlindung dari debu maupun tekanan berlebih selama perjalanan ekspedisi. Karena setiap rilisan membawa pesan dan cerita di balik pola desainnya, Anda juga dapat membaca arsip konsep artikel mulai dari Stargazer, Grey Matter, Childhood Becomes Survival, hingga Unwritten by Others melalui situs ini, Instagram @orteca.company, maupun ortecagallery.blogspot.com.',
+          'Pastikan Anda meninjau panduan ukuran resmi pada Highlight "Size Chart" di Instagram @orteca.company sebelum memesan. Apabila terjadi salah kirim item atau kendala kondisi fisik saat paket diterima, segera hubungi WhatsApp Admin (+62 851-3448-2878) dengan melampirkan video unboxing utuh dari kondisi segel awal tanpa terpotong.',
       },
     ],
   },

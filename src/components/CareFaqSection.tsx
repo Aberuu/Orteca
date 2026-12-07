@@ -45,12 +45,12 @@ export function CareFaqSection() {
     <section
       ref={sectionRef}
       id="faq"
-      aria-label="Product care and order information"
+      aria-label="Product care and how to order information"
       className="bg-[#090909] text-[#F5F5F5] border-t border-[#242424] py-12 sm:py-24 overflow-hidden"
     >
       <div
         role="tablist"
-        aria-label="Informasi perawatan produk dan pengiriman"
+        aria-label="Informasi perawatan produk dan cara pemesanan"
         className="max-w-screen-xl mx-auto px-4 sm:px-8 flex flex-col gap-2 sm:gap-3"
       >
         {CARE_FAQ_CATEGORIES.map((category) => {
