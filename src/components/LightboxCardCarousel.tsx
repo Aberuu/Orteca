@@ -324,7 +324,10 @@ export function LightboxCardCarousel({
         isFocusedRef.current = false;
       }}
     >
-      <div className="relative w-full h-[46svh] sm:h-[54vh] lg:h-[68vh] bg-[#050505] border border-[#242424] overflow-hidden select-none">
+      <div
+        data-testid="lightbox-carousel-frame"
+        className="relative w-full h-[50svh] sm:h-[58vh] lg:h-[72vh] bg-transparent border-0 overflow-hidden select-none"
+      >
         <div
           ref={railRef}
           role="region"
@@ -347,7 +350,7 @@ export function LightboxCardCarousel({
               handleStep(1);
             }
           }}
-          className="h-full w-full overflow-y-auto snap-y snap-mandatory overscroll-y-contain no-scrollbar flex flex-col items-center gap-4 sm:gap-5 px-4 py-[14%] cursor-grab active:cursor-grabbing focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+          className="h-full w-full overflow-y-auto snap-y snap-mandatory overscroll-y-contain no-scrollbar lightbox-carousel-mask flex flex-col items-center gap-4 sm:gap-5 px-4 py-6 cursor-grab active:cursor-grabbing focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
         >
           {virtualSlides.map((entry) => {
             const isActive = entry.virtualIdx === activeVirtualIdx;
@@ -373,10 +376,10 @@ export function LightboxCardCarousel({
                     scrollToVirtualIdx(entry.virtualIdx, 'smooth');
                   }
                 }}
-                className={`aspect-[2/3] h-[72%] max-w-[calc(100%-0.5rem)] shrink-0 snap-center snap-always relative overflow-hidden border bg-[#090909] transition-[transform,opacity,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`aspect-[2/3] h-[64%] max-w-[calc(100%-0.5rem)] shrink-0 snap-center snap-always relative overflow-hidden border bg-transparent lightbox-carousel-card ${
                   isActive
-                    ? 'scale-100 opacity-100 border-[#5C85C7]/85 z-10'
-                    : 'scale-[0.9] opacity-45 border-[#242424] hover:opacity-75'
+                    ? 'border-[#5C85C7]/85 z-10'
+                    : 'border-transparent'
                 }`}
               >
                 <EditorialImage
@@ -389,15 +392,6 @@ export function LightboxCardCarousel({
             );
           })}
         </div>
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-[#050505]/80 to-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#050505]/80 to-transparent"
-        />
       </div>
 
       <div className="flex items-center justify-between gap-3">
