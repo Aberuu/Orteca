@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   PhotoWork,
   PrintSizeOption,
+  buildLightboxCarouselSlides,
   formatPriceIdr,
   getOptionPriceIdr,
 } from '../data/portfolio';
-import { EditorialImage } from './EditorialImage';
+import { LightboxCardCarousel } from './LightboxCardCarousel';
 
 interface LightboxModalProps {
   work: PhotoWork | null;
@@ -36,16 +37,21 @@ export function LightboxModal({
       work.galleryImage.trim() !== work.image.trim()
   );
   const selectionKey = work ? `${work.id}:${initialView}` : '';
-  const defaultView: 'edition' | 'gallery' =
-    initialView === 'gallery' && hasSeparateGalleryPhoto ? 'gallery' : 'edition';
-  const [overrideView, setOverrideView] = useState<{
+  const slides = useMemo(
+    () => (work ? buildLightboxCarouselSlides(work, initialView) : []),
+    [work, initialView]
+  );
+  const [activeSlideState, setActiveSlideState] = useState<{
     key: string;
-    view: 'edition' | 'gallery';
+    index: number;
+  }>({ key: '', index: 0 });
+  const [requestedSlide, setRequestedSlide] = useState<{
+    index: number;
+    token: number;
   } | null>(null);
-  const activeView =
-    overrideView && overrideView.key === selectionKey
-      ? overrideView.view
-      : defaultView;
+  const activeSlideIndex =
+    activeSlideState.key === selectionKey ? activeSlideState.index : 0;
+
   useEffect(() => {
     if (!work) return;
 
@@ -67,12 +73,8 @@ export function LightboxModal({
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    const activeImageSrc =
-    activeView === 'gallery' && hasSeparateGalleryPhoto && work.galleryImage
-      ? work.galleryImage
-      : work.image;
 
-  return () => {
+    return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -85,11 +87,7 @@ export function LightboxModal({
     allWorks[(currentIndex - 1 + allWorks.length) % allWorks.length];
   const nextWork = allWorks[(currentIndex + 1) % allWorks.length];
   const defaultSize = work.sizes[0];
-
-  const activeImageSrc =
-    activeView === 'gallery' && hasSeparateGalleryPhoto && work.galleryImage
-      ? work.galleryImage
-      : work.image;
+  const activeSlide = slides[activeSlideIndex] ?? slides[0];
 
   return (
     <div
@@ -140,15 +138,18 @@ export function LightboxModal({
 
       {/* Main Content */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 py-4 sm:py-6 overflow-y-auto items-center max-w-screen-xl mx-auto w-full">
-        <div className="lg:col-span-7 flex flex-col gap-2.5">
-          <div className="flex items-center justify-center bg-[#050505] border border-[#242424] h-[36svh] sm:h-[48vh] lg:h-[68vh] overflow-hidden">
-            <EditorialImage
-              src={activeImageSrc}
-              alt={work.alt}
-              fallbackTitle={work.printTitle}
-              className="w-full h-full object-contain"
-            />
-          </div>
+        <div className="lg:col-span-7 flex flex-col gap-3">
+          <LightboxCardCarousel
+            key={selectionKey}
+            workKey={selectionKey}
+            slides={slides}
+            alt={work.alt}
+            fallbackTitle={work.printTitle}
+            requestedIndex={requestedSlide}
+            onActiveIndexChange={(idx) =>
+              setActiveSlideState({ key: selectionKey, index: idx })
+            }
+          />
 
           {hasSeparateGalleryPhoto && (
             <div
@@ -158,12 +159,17 @@ export function LightboxModal({
             >
               <button
                 type="button"
-                aria-pressed={activeView === 'gallery'}
-                onClick={() =>
-                  setOverrideView({ key: selectionKey, view: 'gallery' })
-                }
+                aria-pressed={activeSlide?.sourceType === 'gallery'}
+                onClick={() => {
+                  const targetIdx = slides.findIndex(
+                    (slide) => slide.sourceType === 'gallery'
+                  );
+                  if (targetIdx >= 0) {
+                    setRequestedSlide({ index: targetIdx, token: Date.now() });
+                  }
+                }}
                 className={`min-h-[44px] px-3.5 border font-mono text-[11px] uppercase tracking-[0.4px] transition-colors cursor-pointer ${
-                  activeView === 'gallery'
+                  activeSlide?.sourceType === 'gallery'
                     ? 'border-[#5C85C7] bg-[#142238] text-[#F5F5F5]'
                     : 'border-[#2A2A2A] bg-[#090909] text-[#C4C4C4] hover:border-[#F5F5F5] hover:text-[#F5F5F5]'
                 }`}
@@ -172,12 +178,17 @@ export function LightboxModal({
               </button>
               <button
                 type="button"
-                aria-pressed={activeView === 'edition'}
-                onClick={() =>
-                  setOverrideView({ key: selectionKey, view: 'edition' })
-                }
+                aria-pressed={activeSlide?.sourceType === 'edition'}
+                onClick={() => {
+                  const targetIdx = slides.findIndex(
+                    (slide) => slide.sourceType === 'edition'
+                  );
+                  if (targetIdx >= 0) {
+                    setRequestedSlide({ index: targetIdx, token: Date.now() });
+                  }
+                }}
                 className={`min-h-[44px] px-3.5 border font-mono text-[11px] uppercase tracking-[0.4px] transition-colors cursor-pointer ${
-                  activeView === 'edition'
+                  activeSlide?.sourceType === 'edition'
                     ? 'border-[#5C85C7] bg-[#142238] text-[#F5F5F5]'
                     : 'border-[#2A2A2A] bg-[#090909] text-[#C4C4C4] hover:border-[#F5F5F5] hover:text-[#F5F5F5]'
                 }`}

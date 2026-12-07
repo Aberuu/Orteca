@@ -26,6 +26,7 @@ import {
   HeroMediaConfig,
   ImageCrop,
   MAX_PROMO_AUTO_HIDE_SECONDS,
+  MIN_LIGHTBOX_CAROUSEL_SLIDES,
   MIN_PROMO_AUTO_HIDE_SECONDS,
   PhotoWork,
   PrintSizeOption,
@@ -1289,6 +1290,130 @@ export function AdminPanel({
                     />
                   </div>
                 </div>
+                  );
+                })()}
+
+                {(() => {
+                  const MAX_CAROUSEL_SLOTS = 12;
+                  const carouselList = Array.isArray(selectedProduct.carouselImages)
+                    ? selectedProduct.carouselImages
+                    : [];
+                  const effectiveTotal = new Set(
+                    [
+                      selectedProduct.galleryImage || selectedProduct.image,
+                      selectedProduct.image,
+                      ...carouselList,
+                    ]
+                      .map((url) => url.trim())
+                      .filter(Boolean)
+                  ).size;
+
+                  const updateCarouselSlot = (slotIndex: number, nextUrl: string) => {
+                    updateProduct(selectedProduct.id, (w) => {
+                      const current = Array.isArray(w.carouselImages)
+                        ? [...w.carouselImages]
+                        : [];
+                      current[slotIndex] = nextUrl;
+                      return { ...w, carouselImages: current };
+                    });
+                  };
+
+                  const removeCarouselSlot = (slotIndex: number) => {
+                    updateProduct(selectedProduct.id, (w) => {
+                      const current = Array.isArray(w.carouselImages)
+                        ? [...w.carouselImages]
+                        : [];
+                      current.splice(slotIndex, 1);
+                      return { ...w, carouselImages: current };
+                    });
+                  };
+
+                  const addCarouselSlot = () => {
+                    updateProduct(selectedProduct.id, (w) => {
+                      const current = Array.isArray(w.carouselImages)
+                        ? [...w.carouselImages]
+                        : [];
+                      if (current.length >= MAX_CAROUSEL_SLOTS) return w;
+                      return { ...w, carouselImages: [...current, ''] };
+                    });
+                  };
+
+                  return (
+                    <div
+                      data-testid="admin-carousel-manager"
+                      className="border border-[#242424] bg-[#090909] p-4 flex flex-col gap-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                              FOTO CAROUSEL LIGHTBOX (VERTICAL 3:2 · MIN. {MIN_LIGHTBOX_CAROUSEL_SLIDES} FOTO)
+                            </h4>
+                            <span
+                              data-testid="admin-carousel-count-badge"
+                              className={`px-2 py-0.5 border font-mono text-[10px] uppercase tracking-[0.4px] ${
+                                effectiveTotal >= MIN_LIGHTBOX_CAROUSEL_SLIDES
+                                  ? 'border-[#5C85C7] bg-[#234B8A] text-[#F5F5F5]'
+                                  : 'border-[#3A3A3A] bg-[#141414] text-[#D4D4D4]'
+                              }`}
+                            >
+                              {carouselList.length} / {MIN_LIGHTBOX_CAROUSEL_SLIDES}+ FOTO ({effectiveTotal} SLIDE AKTIF)
+                            </span>
+                          </div>
+                          <p className="text-[12px] text-[#A3A3A3] mt-0.5">
+                            Foto vertikal rasio 2:3 untuk card carousel di Lightbox. Jika total foto di bawah {MIN_LIGHTBOX_CAROUSEL_SLIDES}, carousel melengkapi slot otomatis agar looping tetap halus.
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={addCarouselSlot}
+                          disabled={carouselList.length >= MAX_CAROUSEL_SLOTS}
+                          className="min-h-[44px] inline-flex items-center gap-2 px-3 border border-[#5C85C7] bg-[#234B8A] hover:bg-[#1B3A6B] disabled:opacity-45 disabled:cursor-not-allowed font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5] transition-colors shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>TAMBAH FOTO CAROUSEL</span>
+                        </button>
+                      </div>
+
+                      {carouselList.length === 0 ? (
+                        <p className="font-mono text-[11px] text-[#A3A3A3] border border-dashed border-[#2A2A2A] bg-[#111111] px-3 py-4">
+                          Belum ada foto carousel tambahan. Klik &ldquo;TAMBAH FOTO CAROUSEL&rdquo; untuk menambahkan foto vertikal 2:3.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+                          {carouselList.map((carouselUrl, slotIdx) => (
+                            <ImageUploadField
+                              key={`carousel-${selectedProduct.id}-${slotIdx}`}
+                              label={`CAROUSEL SLOT ${String(slotIdx + 1).padStart(2, '0')}`}
+                              value={carouselUrl}
+                              previewSrc={
+                                carouselUrl ||
+                                selectedProduct.galleryImage ||
+                                selectedProduct.image
+                              }
+                              fallbackTitle={`${selectedProduct.printTitle || selectedProduct.seriesTitle} #${slotIdx + 1}`}
+                              statusBadge={{
+                                label: carouselUrl.trim() ? 'TERISI' : 'KOSONG',
+                                active: Boolean(carouselUrl.trim()),
+                              }}
+                              headerAction={
+                                <button
+                                  type="button"
+                                  onClick={() => removeCarouselSlot(slotIdx)}
+                                  aria-label={`Hapus slot carousel ${slotIdx + 1}`}
+                                  className="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 border border-[#3A3A3A] bg-[#141414] hover:border-[#F87171] hover:text-[#F87171] font-mono text-[10px] uppercase tracking-[0.4px] text-[#D4D4D4] transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>HAPUS</span>
+                                </button>
+                              }
+                              onChange={(nextUrl) => updateCarouselSlot(slotIdx, nextUrl)}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   );
                 })()}
 

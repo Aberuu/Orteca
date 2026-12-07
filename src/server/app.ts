@@ -309,6 +309,17 @@ function normalizeStoreData(input: unknown): StoreData {
             typeof item.galleryImage === 'string' && item.galleryImage.trim()
               ? item.galleryImage.trim().slice(0, 600)
               : undefined;
+          const carouselImages = Array.isArray(item.carouselImages)
+            ? Array.from(
+                new Set(
+                  item.carouselImages
+                    .map((url) =>
+                      typeof url === 'string' ? url.trim().slice(0, 600) : ''
+                    )
+                    .filter(Boolean)
+                )
+              ).slice(0, 12)
+            : undefined;
           const status: ProductSaleStatus = VALID_STATUSES.has(item.status)
             ? item.status
             : 'BOTH';
@@ -336,6 +347,7 @@ function normalizeStoreData(input: unknown): StoreData {
               600
             ),
             ...(galleryImage ? { galleryImage } : {}),
+            ...(carouselImages !== undefined ? { carouselImages } : {}),
             alt: sanitizeText(
               item.alt,
               `${sanitizeText(item.printTitle, 'Orteca apparel lookbook', 100)}`,

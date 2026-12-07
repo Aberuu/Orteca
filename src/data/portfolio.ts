@@ -49,6 +49,7 @@ export interface PhotoWork {
   location: string;
   image: string;
   galleryImage?: string;
+  carouselImages?: string[];
   editionCrop?: ImageCrop;
   galleryCrop?: ImageCrop;
   alt: string;
@@ -248,6 +249,116 @@ export function buildWhatsappUrl(
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
+export const DEFAULT_ARTICLE_CAROUSEL_IMAGES: Record<string, string[]> = {
+  'series-1': [
+    '/src/assets/images/carousel/art1_01.jpg',
+    '/src/assets/images/carousel/art1_02.jpg',
+    '/src/assets/images/carousel/art1_03.jpg',
+    '/src/assets/images/carousel/art1_04.jpg',
+  ],
+  'series-2': [
+    '/src/assets/images/carousel/art2_01.jpg',
+    '/src/assets/images/carousel/art2_02.jpg',
+    '/src/assets/images/carousel/art2_03.jpg',
+    '/src/assets/images/carousel/art2_04.jpg',
+    '/src/assets/images/carousel/art2_05.jpg',
+  ],
+  'series-3': [
+    '/src/assets/images/carousel/art3_01.jpg',
+    '/src/assets/images/carousel/art3_02.jpg',
+    '/src/assets/images/carousel/art3_03.jpg',
+    '/src/assets/images/carousel/art3_04.jpg',
+    '/src/assets/images/carousel/art3_05.jpg',
+  ],
+  'series-4': [
+    '/src/assets/images/carousel/art4_01.jpg',
+    '/src/assets/images/carousel/art4_02.jpg',
+    '/src/assets/images/carousel/art4_03.jpg',
+    '/src/assets/images/carousel/art4_04.jpg',
+    '/src/assets/images/carousel/art4_05.jpg',
+  ],
+};
+
+export interface LightboxCarouselSlide {
+  id: string;
+  src: string;
+  label: string;
+  sourceType: 'edition' | 'gallery' | 'carousel';
+}
+
+export const MIN_LIGHTBOX_CAROUSEL_SLIDES = 4;
+
+export function buildLightboxCarouselSlides(
+  work: PhotoWork,
+  initialView: 'edition' | 'gallery' = 'edition'
+): LightboxCarouselSlide[] {
+  const editionSrc = work.image?.trim() || '';
+  const gallerySrc = work.galleryImage?.trim() || '';
+  const hasSeparateGallery = Boolean(gallerySrc && gallerySrc !== editionSrc);
+  const customCarousel = Array.isArray(work.carouselImages)
+    ? work.carouselImages
+        .map((url) => (typeof url === 'string' ? url.trim() : ''))
+        .filter(Boolean)
+    : [];
+
+  const uniqueSlides: LightboxCarouselSlide[] = [];
+  const seen = new Set<string>();
+
+  const pushSlide = (
+    src: string,
+    label: string,
+    sourceType: 'edition' | 'gallery' | 'carousel'
+  ) => {
+    if (!src || seen.has(src)) return;
+    seen.add(src);
+    uniqueSlides.push({
+      id: `${work.id}-${sourceType}-${uniqueSlides.length}`,
+      src,
+      label,
+      sourceType,
+    });
+  };
+
+  if (hasSeparateGallery) {
+    if (initialView === 'gallery') {
+      pushSlide(gallerySrc, 'FOTO GALLERY', 'gallery');
+      pushSlide(editionSrc, 'FOTO EDITION', 'edition');
+    } else {
+      pushSlide(editionSrc, 'FOTO EDITION', 'edition');
+      pushSlide(gallerySrc, 'FOTO GALLERY', 'gallery');
+    }
+    customCarousel.forEach((src, idx) =>
+      pushSlide(src, `LOOK ${String(idx + 1).padStart(2, '0')}`, 'carousel')
+    );
+  } else if (customCarousel.length > 0) {
+    customCarousel.forEach((src, idx) =>
+      pushSlide(src, `LOOK ${String(idx + 1).padStart(2, '0')}`, 'carousel')
+    );
+    if (uniqueSlides.length < MIN_LIGHTBOX_CAROUSEL_SLIDES) {
+      pushSlide(editionSrc, 'FOTO EDITION', 'edition');
+    }
+  } else {
+    pushSlide(editionSrc, 'FOTO EDITION', 'edition');
+  }
+
+  if (uniqueSlides.length === 0) {
+    return [];
+  }
+
+  const padded = [...uniqueSlides];
+  let repeatIdx = 0;
+  while (padded.length < MIN_LIGHTBOX_CAROUSEL_SLIDES) {
+    const base = uniqueSlides[repeatIdx % uniqueSlides.length];
+    padded.push({
+      ...base,
+      id: `${base.id}-cycle-${padded.length}`,
+    });
+    repeatIdx += 1;
+  }
+
+  return padded;
+}
+
 export const HERO_PROFILE_IMAGE: PhotoWork = {
   id: 'series-1-study',
   indexNumber: '00',
@@ -258,6 +369,7 @@ export const HERO_PROFILE_IMAGE: PhotoWork = {
   year: '©2024',
   location: 'Biru Benhur · Oversized Boxy',
   image: '/src/assets/images/series_1_stargazer_img7314.jpg',
+  carouselImages: [...DEFAULT_ARTICLE_CAROUSEL_IMAGES['series-1']],
   alt: 'Model wearing royal blue Stargazer oversized graphic tee beside a spiral staircase',
   cameraSpecs: "Cotton combed 24's · Plastisol screen print",
   paperStock:
@@ -279,6 +391,7 @@ export const SERIES_WORKS: PhotoWork[] = [
     year: '©2024',
     location: 'Biru Benhur · Oversized Fit',
     image: '/src/assets/images/series_1_stargazer_img7314.jpg',
+    carouselImages: [...DEFAULT_ARTICLE_CAROUSEL_IMAGES['series-1']],
     alt: 'Article 01: Model wearing royal blue Stargazer oversized graphic tee beside a spiral staircase',
     cameraSpecs: "Cotton combed 24's · Plastisol screen print",
     paperStock:
@@ -298,6 +411,7 @@ export const SERIES_WORKS: PhotoWork[] = [
     year: '©2025',
     location: 'Cream White · Illustrated Capsule',
     image: '/src/assets/images/series_2_lookbook_02.jpg',
+    carouselImages: [...DEFAULT_ARTICLE_CAROUSEL_IMAGES['series-2']],
     alt: 'Article 02: Three models wearing cream-white Grey Matter illustrated graphic tees under a concrete pavilion',
     cameraSpecs: 'Minimalist Philosophical Graphic T-Shirt',
     paperStock:
@@ -317,6 +431,7 @@ export const SERIES_WORKS: PhotoWork[] = [
     year: '©2026',
     location: 'Matte Black · Enzyme Wash',
     image: '/src/assets/images/series_3_graphic_dscf2490.jpg',
+    carouselImages: [...DEFAULT_ARTICLE_CAROUSEL_IMAGES['series-3']],
     alt: 'Article 03: Portrait of a model in a black Childhood Becomes Survival graphic tee with crimson hands artwork',
     cameraSpecs: 'Cotton enzyme wash 24s · Plastisol screen print',
     paperStock:
@@ -337,6 +452,7 @@ export const SERIES_WORKS: PhotoWork[] = [
     location: 'Closing Article 2026 · Pre-Order',
     image: '/src/assets/images/edition_onsale_img0450.jpg',
     galleryImage: '/src/assets/images/series_4_unwritten_img0385.jpg',
+    carouselImages: [...DEFAULT_ARTICLE_CAROUSEL_IMAGES['series-4']],
     alt: 'Article 04: Two models wearing white navy-trimmed Unwritten by Others ringer tees',
     cameraSpecs: 'Ringer T-Shirt & Apparel Series · Pre-Order Based',
     paperStock:
@@ -409,8 +525,9 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
   const canonicalById = new Map(SERIES_WORKS.map((item) => [item.id, item]));
 
   const products = input.products.map((product, idx) => {
+    const matchedCanonical = canonicalById.get(product.id);
     const canonical =
-      canonicalById.get(product.id) ?? SERIES_WORKS[idx] ?? SERIES_WORKS[0];
+      matchedCanonical ?? SERIES_WORKS[idx] ?? SERIES_WORKS[0];
     const usesLegacyLabel = /^SERIES \d+$/i.test(product.seriesLabel.trim());
     const usesLegacySeriesTitle = LEGACY_SERIES_TITLES.has(
       product.seriesTitle.trim().toUpperCase()
@@ -433,8 +550,19 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
       product.curatorialNote.startsWith(prefix)
     );
 
+    const hydratedCarouselImages = Array.isArray(product.carouselImages)
+      ? product.carouselImages
+          .map((url) => (typeof url === 'string' ? url.trim() : ''))
+          .filter(Boolean)
+      : matchedCanonical?.carouselImages
+        ? [...matchedCanonical.carouselImages]
+        : undefined;
+
     return {
       ...product,
+      ...(hydratedCarouselImages !== undefined
+        ? { carouselImages: hydratedCarouselImages }
+        : {}),
       seriesLabel: usesLegacyLabel
         ? canonical.seriesLabel
         : product.seriesLabel,
