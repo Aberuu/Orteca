@@ -389,21 +389,25 @@
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(0, 0, 0, 0.5) 8%,
-    #000 17%,
-    #000 83%,
-    rgba(0, 0, 0, 0.5) 92%,
+    rgba(0, 0, 0, 0.48) 7%,
+    #000 13.5%,
+    #000 86.5%,
+    rgba(0, 0, 0, 0.48) 93%,
     transparent 100%
   );
   mask-image: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(0, 0, 0, 0.5) 8%,
-    #000 17%,
-    #000 83%,
-    rgba(0, 0, 0, 0.5) 92%,
+    rgba(0, 0, 0, 0.48) 7%,
+    #000 13.5%,
+    #000 86.5%,
+    rgba(0, 0, 0, 0.48) 93%,
     transparent 100%
   );
+}
+
+.lightbox-carousel-rail[data-wrapping="true"] .lightbox-carousel-card {
+  transition: none !important;
 }
 
 .lightbox-carousel-card {

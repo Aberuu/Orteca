@@ -20,6 +20,8 @@ interface LightboxCardCarouselProps {
   onActiveIndexChange?: (logicalIndex: number) => void;
 }
 
+const SET_COUNT = 5;
+const HOME_SET_IDX = 2;
 const AUTO_SCROLL_INTERVAL_MS = 2800;
 const INTERACTION_PAUSE_MS = 4000;
 const SETTLE_DEBOUNCE_MS = 140;
@@ -43,20 +45,23 @@ export function LightboxCardCarousel({
   const virtualSlides = useMemo(
     () =>
       slideCount > 0
-        ? [0, 1, 2].flatMap((setIdx) =>
-            slides.map((slide, logicalIdx) => ({
-              slide,
-              setIdx,
-              logicalIdx,
-              virtualIdx: setIdx * slideCount + logicalIdx,
-            }))
+        ? Array.from({ length: SET_COUNT }, (_, setIdx) => setIdx).flatMap(
+            (setIdx) =>
+              slides.map((slide, logicalIdx) => ({
+                slide,
+                setIdx,
+                logicalIdx,
+                virtualIdx: setIdx * slideCount + logicalIdx,
+              }))
           )
         : [],
     [slides, slideCount]
   );
 
-  const [activeVirtualIdx, setActiveVirtualIdx] = useState<number>(slideCount);
-  const activeVirtualRef = useRef<number>(slideCount);
+  const initialVirtualIdx = HOME_SET_IDX * slideCount;
+  const [activeVirtualIdx, setActiveVirtualIdx] =
+    useState<number>(initialVirtualIdx);
+  const activeVirtualRef = useRef<number>(initialVirtualIdx);
   const railRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -69,6 +74,7 @@ export function LightboxCardCarousel({
   const isRepositioningRef = useRef(false);
   const pausedUntilRef = useRef(0);
   const settleTimerRef = useRef<number | null>(null);
+  const stepRafRef = useRef<number | null>(null);
   const initializedKeyRef = useRef<string>('');
   const onActiveIndexChangeRef = useRef(onActiveIndexChange);
   onActiveIndexChangeRef.current = onActiveIndexChange;
@@ -81,7 +87,7 @@ export function LightboxCardCarousel({
     let bestIdx: number | null = null;
     let bestDist = Infinity;
 
-    for (let i = 0; i < slideCount * 3; i += 1) {
+    for (let i = 0; i < slideCount * SET_COUNT; i += 1) {
       const card = cardRefs.current[i];
       if (!card) continue;
       const cardCenter = card.offsetTop + card.offsetHeight / 2;
@@ -105,6 +111,64 @@ export function LightboxCardCarousel({
     [slideCount]
   );
 
+  const getCyclePeriodPx = useCallback((): number => {
+    if (slideCount === 0) return 0;
+    const firstHome = cardRefs.current[HOME_SET_IDX * slideCount];
+    const firstNext = cardRefs.current[(HOME_SET_IDX + 1) * slideCount];
+    if (!firstHome || !firstNext) return 0;
+    return firstNext.offsetTop - firstHome.offsetTop;
+  }, [slideCount]);
+
+  // Translate scrollTop by whole cycles cleanly without animations so loop wraps stay invisible.
+  const silentShiftSets = useCallback(
+    (
+      setDelta: number,
+      snapCenterIdx?: number,
+      anchorIdx?: number
+    ): number | null => {
+      const rail = railRef.current;
+      const period = getCyclePeriodPx();
+      if (!rail || period <= 0 || setDelta === 0) return null;
+
+      const baseIdx = anchorIdx ?? activeVirtualRef.current;
+      const targetIdx =
+        snapCenterIdx ?? baseIdx + setDelta * slideCount;
+      if (targetIdx < 0 || targetIdx >= slideCount * SET_COUNT) return null;
+
+      isRepositioningRef.current = true;
+      rail.setAttribute('data-wrapping', 'true');
+      rail.style.scrollSnapType = 'none';
+
+      const targetCard = snapCenterIdx !== undefined ? cardRefs.current[snapCenterIdx] : null;
+      if (targetCard) {
+        rail.scrollTop = getCenteredScrollTop(rail, targetCard);
+      } else {
+        const deltaPx = setDelta * period;
+        rail.scrollTop += deltaPx;
+        if (isDraggingRef.current) {
+          dragStartScrollTopRef.current += deltaPx;
+        }
+      }
+
+      setActiveIdx(targetIdx);
+      void rail.offsetHeight;
+
+      requestAnimationFrame(() => {
+        const curRail = railRef.current;
+        if (curRail) {
+          curRail.style.scrollSnapType = '';
+        }
+        isRepositioningRef.current = false;
+        requestAnimationFrame(() => {
+          railRef.current?.removeAttribute('data-wrapping');
+        });
+      });
+
+      return targetIdx;
+    },
+    [getCyclePeriodPx, setActiveIdx, slideCount]
+  );
+
   const scrollToVirtualIdx = useCallback(
     (targetVirtual: number, behavior: ScrollBehavior) => {
       const rail = railRef.current;
@@ -114,14 +178,19 @@ export function LightboxCardCarousel({
       const targetTop = getCenteredScrollTop(rail, card);
       if (behavior === 'instant') {
         isRepositioningRef.current = true;
+        rail.setAttribute('data-wrapping', 'true');
         rail.style.scrollSnapType = 'none';
         rail.scrollTop = targetTop;
         setActiveIdx(targetVirtual);
+        void rail.offsetHeight;
         requestAnimationFrame(() => {
           if (railRef.current) {
             railRef.current.style.scrollSnapType = '';
           }
           isRepositioningRef.current = false;
+          requestAnimationFrame(() => {
+            railRef.current?.removeAttribute('data-wrapping');
+          });
         });
       } else {
         setActiveIdx(targetVirtual);
@@ -131,7 +200,36 @@ export function LightboxCardCarousel({
     [setActiveIdx]
   );
 
-  // Recenter seamlessly inside the middle set after upward or downward loop wrap.
+  // Advance relative to current position and only rebase sets synchronously when nearing bounds.
+  const stepSmooth = useCallback(
+    (delta: -1 | 1) => {
+      if (slideCount === 0) return;
+      if (stepRafRef.current !== null) {
+        cancelAnimationFrame(stepRafRef.current);
+        stepRafRef.current = null;
+      }
+
+      const current = activeVirtualRef.current;
+      const candidate = current + delta;
+      if (candidate >= slideCount && candidate < slideCount * (SET_COUNT - 1)) {
+        scrollToVirtualIdx(candidate, 'smooth');
+        return;
+      }
+
+      const targetHomeIdx = HOME_SET_IDX * slideCount + (current % slideCount);
+      const setDelta = Math.round((targetHomeIdx - current) / slideCount);
+      const rebased = setDelta !== 0 ? silentShiftSets(setDelta) : current;
+      const nextTarget = (rebased ?? current) + delta;
+      stepRafRef.current = requestAnimationFrame(() => {
+        stepRafRef.current = requestAnimationFrame(() => {
+          stepRafRef.current = null;
+          scrollToVirtualIdx(nextTarget, 'smooth');
+        });
+      });
+    },
+    [scrollToVirtualIdx, silentShiftSets, slideCount]
+  );
+
   const normalizeLoopSet = useCallback(() => {
     if (isRepositioningRef.current || isDraggingRef.current || slideCount === 0) {
       return;
@@ -139,20 +237,23 @@ export function LightboxCardCarousel({
     const nearest = findNearestVirtualIdx();
     if (nearest === null) return;
 
-    if (nearest < slideCount || nearest >= slideCount * 2) {
-      const normalized = slideCount + (nearest % slideCount);
-      scrollToVirtualIdx(normalized, 'instant');
+    const homeStart = HOME_SET_IDX * slideCount;
+    const homeEnd = (HOME_SET_IDX + 1) * slideCount;
+    if (nearest < homeStart || nearest >= homeEnd) {
+      const normalized = homeStart + (nearest % slideCount);
+      const setDelta = Math.round((normalized - nearest) / slideCount);
+      silentShiftSets(setDelta, normalized);
     } else if (nearest !== activeVirtualRef.current) {
       setActiveIdx(nearest);
     }
-  }, [findNearestVirtualIdx, scrollToVirtualIdx, setActiveIdx, slideCount]);
+  }, [findNearestVirtualIdx, setActiveIdx, silentShiftSets, slideCount]);
 
   useLayoutEffect(() => {
     if (slideCount === 0) return;
     if (initializedKeyRef.current !== workKey) {
       initializedKeyRef.current = workKey;
       pausedUntilRef.current = 0;
-      const startIdx = slideCount;
+      const startIdx = HOME_SET_IDX * slideCount;
       scrollToVirtualIdx(startIdx, 'instant');
       const raf = requestAnimationFrame(() => {
         scrollToVirtualIdx(startIdx, 'instant');
@@ -169,10 +270,7 @@ export function LightboxCardCarousel({
     const ro = new ResizeObserver(() => {
       if (isDraggingRef.current) return;
       const current = activeVirtualRef.current;
-      const target =
-        current >= slideCount && current < slideCount * 2
-          ? current
-          : slideCount + (current % slideCount);
+      const target = HOME_SET_IDX * slideCount + (current % slideCount);
       scrollToVirtualIdx(target, 'instant');
     });
     ro.observe(rail);
@@ -184,7 +282,19 @@ export function LightboxCardCarousel({
     const clampedLogical =
       ((requestedIndex.index % slideCount) + slideCount) % slideCount;
     pausedUntilRef.current = Date.now() + INTERACTION_PAUSE_MS;
-    scrollToVirtualIdx(slideCount + clampedLogical, 'smooth');
+
+    const current = activeVirtualRef.current;
+    let bestTarget = HOME_SET_IDX * slideCount + clampedLogical;
+    let bestDist = Infinity;
+    for (let s = 1; s <= SET_COUNT - 2; s += 1) {
+      const candidate = s * slideCount + clampedLogical;
+      const dist = Math.abs(candidate - current);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestTarget = candidate;
+      }
+    }
+    scrollToVirtualIdx(bestTarget, 'smooth');
   }, [requestedIndex, slideCount, scrollToVirtualIdx]);
 
   useEffect(() => {
@@ -204,6 +314,9 @@ export function LightboxCardCarousel({
       rail.removeEventListener('scrollend', handleScrollEnd);
       if (settleTimerRef.current !== null) {
         window.clearTimeout(settleTimerRef.current);
+      }
+      if (stepRafRef.current !== null) {
+        cancelAnimationFrame(stepRafRef.current);
       }
     };
   }, [normalizeLoopSet]);
@@ -225,14 +338,11 @@ export function LightboxCardCarousel({
       ) {
         return;
       }
-      const nextIdx = activeVirtualRef.current + 1;
-      const clampedNext =
-        nextIdx >= slideCount * 3 ? slideCount + (nextIdx % slideCount) : nextIdx;
-      scrollToVirtualIdx(clampedNext, 'smooth');
+      stepSmooth(1);
     }, AUTO_SCROLL_INTERVAL_MS);
 
     return () => window.clearInterval(timer);
-  }, [slideCount, scrollToVirtualIdx]);
+  }, [slideCount, stepSmooth]);
 
   const markManualInteraction = () => {
     pausedUntilRef.current = Date.now() + INTERACTION_PAUSE_MS;
@@ -241,8 +351,15 @@ export function LightboxCardCarousel({
   const handleScroll = () => {
     if (isRepositioningRef.current) return;
     const nearest = findNearestVirtualIdx();
-    if (nearest !== null && nearest !== activeVirtualRef.current) {
-      setActiveIdx(nearest);
+    if (nearest !== null) {
+      // Shift mid-scroll before hitting Set 0 or Set 4 walls so continuous scrolling stays infinite.
+      if (nearest < slideCount) {
+        silentShiftSets(2, undefined, nearest);
+      } else if (nearest >= slideCount * (SET_COUNT - 1)) {
+        silentShiftSets(-2, undefined, nearest);
+      } else if (nearest !== activeVirtualRef.current) {
+        setActiveIdx(nearest);
+      }
     }
 
     if (settleTimerRef.current !== null) {
@@ -256,12 +373,7 @@ export function LightboxCardCarousel({
 
   const handleStep = (delta: -1 | 1) => {
     markManualInteraction();
-    const current = activeVirtualRef.current;
-    const normalizedCurrent =
-      current >= slideCount && current < slideCount * 2
-        ? current
-        : slideCount + (current % slideCount);
-    scrollToVirtualIdx(normalizedCurrent + delta, 'smooth');
+    stepSmooth(delta);
   };
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -326,7 +438,7 @@ export function LightboxCardCarousel({
     >
       <div
         data-testid="lightbox-carousel-frame"
-        className="relative w-full h-[50svh] sm:h-[58vh] lg:h-[72vh] bg-transparent border-0 overflow-hidden select-none"
+        className="relative w-full h-[56svh] sm:h-[60vh] lg:h-[min(74vh,650px)] bg-transparent border-0 overflow-hidden select-none"
       >
         <div
           ref={railRef}
@@ -350,7 +462,7 @@ export function LightboxCardCarousel({
               handleStep(1);
             }
           }}
-          className="h-full w-full overflow-y-auto snap-y snap-mandatory overscroll-y-contain no-scrollbar lightbox-carousel-mask flex flex-col items-center gap-4 sm:gap-5 px-4 py-6 cursor-grab active:cursor-grabbing focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+          className="h-full w-full overflow-y-auto snap-y snap-mandatory overscroll-y-contain no-scrollbar lightbox-carousel-rail lightbox-carousel-mask flex flex-col items-center gap-4 sm:gap-5 px-4 py-5 cursor-grab active:cursor-grabbing focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
         >
           {virtualSlides.map((entry) => {
             const isActive = entry.virtualIdx === activeVirtualIdx;
@@ -376,7 +488,7 @@ export function LightboxCardCarousel({
                     scrollToVirtualIdx(entry.virtualIdx, 'smooth');
                   }
                 }}
-                className={`aspect-[2/3] h-[64%] max-w-[calc(100%-0.5rem)] shrink-0 snap-center snap-always relative overflow-hidden border bg-transparent lightbox-carousel-card ${
+                className={`aspect-[2/3] h-[72%] max-w-[calc(100%-0.5rem)] shrink-0 snap-center snap-always relative overflow-hidden border bg-transparent lightbox-carousel-card ${
                   isActive
                     ? 'border-[#5C85C7]/85 z-10'
                     : 'border-transparent'
