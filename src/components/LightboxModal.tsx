@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   PhotoWork,
@@ -42,40 +42,39 @@ export function LightboxModal({
     () => (work ? buildLightboxCarouselSlides(work, initialView) : []),
     [work, initialView]
   );
-  const totalSlides = slides.length;
 
   const [activeSlideState, setActiveSlideState] = useState<{
     key: string;
     index: number;
   }>({ key: '', index: 0 });
-  const rawSlideIndex =
-    activeSlideState.key === selectionKey ? activeSlideState.index : 0;
+  const [requestedSlide, setRequestedSlide] = useState<{
+    index: number;
+    token: number;
+  } | null>(null);
+  const [requestedStep, setRequestedStep] = useState<{
+    delta: -1 | 1;
+    token: number;
+  } | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const actionTokenRef = useRef(0);
+
   const activeSlideIndex =
-    totalSlides > 0
-      ? ((rawSlideIndex % totalSlides) + totalSlides) % totalSlides
-      : 0;
+    activeSlideState.key === selectionKey ? activeSlideState.index : 0;
 
-  const selectSlideIndex = useCallback(
-    (nextIndex: number) => {
-      if (!selectionKey || totalSlides === 0) return;
-      const wrapped = ((nextIndex % totalSlides) + totalSlides) % totalSlides;
-      setActiveSlideState({ key: selectionKey, index: wrapped });
-    },
-    [selectionKey, totalSlides]
-  );
+  // Exit photo fullscreen cleanly whenever modal switches article or closes.
+  useEffect(() => {
+    setIsFullscreen(false);
+  }, [selectionKey]);
 
-  const stepSlide = useCallback(
-    (delta: number) => {
-      if (!selectionKey || totalSlides === 0) return;
-      setActiveSlideState((prev) => {
-        const base = prev.key === selectionKey ? prev.index : 0;
-        const wrapped =
-          (((base + delta) % totalSlides) + totalSlides) % totalSlides;
-        return { key: selectionKey, index: wrapped };
-      });
-    },
-    [selectionKey, totalSlides]
-  );
+  const dispatchStep = useCallback((delta: -1 | 1) => {
+    actionTokenRef.current += 1;
+    setRequestedStep({ delta, token: actionTokenRef.current });
+  }, []);
+
+  const dispatchIndex = useCallback((index: number) => {
+    actionTokenRef.current += 1;
+    setRequestedSlide({ index, token: actionTokenRef.current });
+  }, []);
 
   useEffect(() => {
     if (!work) return;
@@ -87,22 +86,34 @@ export function LightboxModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        if (isFullscreen) {
+          setIsFullscreen(false);
+        } else {
+          onClose();
+        }
       } else if (event.key === 'ArrowDown') {
         event.preventDefault();
-        stepSlide(1);
+        dispatchStep(1);
       } else if (event.key === 'ArrowUp') {
         event.preventDefault();
-        stepSlide(-1);
-      } else if (event.key === 'ArrowRight' && allWorks.length > 1) {
+        dispatchStep(-1);
+      } else if (event.key === 'ArrowRight') {
         event.preventDefault();
-        const nextIndex = (currentIndex + 1) % allWorks.length;
-        onNavigate(allWorks[nextIndex]);
-      } else if (event.key === 'ArrowLeft' && allWorks.length > 1) {
+        if (isFullscreen) {
+          dispatchStep(1);
+        } else if (allWorks.length > 1) {
+          const nextIndex = (currentIndex + 1) % allWorks.length;
+          onNavigate(allWorks[nextIndex]);
+        }
+      } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
-        const prevIndex =
-          (currentIndex - 1 + allWorks.length) % allWorks.length;
-        onNavigate(allWorks[prevIndex]);
+        if (isFullscreen) {
+          dispatchStep(-1);
+        } else if (allWorks.length > 1) {
+          const prevIndex =
+            (currentIndex - 1 + allWorks.length) % allWorks.length;
+          onNavigate(allWorks[prevIndex]);
+        }
       }
     };
 
@@ -112,7 +123,7 @@ export function LightboxModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [work, allWorks, onClose, onNavigate, stepSlide]);
+  }, [work, allWorks, isFullscreen, onClose, onNavigate, dispatchStep]);
 
   if (!work) return null;
 
@@ -134,7 +145,7 @@ export function LightboxModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${work.printTitle} full view`}
-      className="fixed inset-0 z-50 overflow-y-auto bg-surface text-on-surface"
+      className="fixed inset-0 z-50 w-screen h-[100dvh] overflow-y-auto lg:overflow-hidden bg-surface text-on-surface"
     >
       {/* Dimmed 4-Column Gallery Backdrop */}
       <div
@@ -153,9 +164,9 @@ export function LightboxModal({
         ))}
       </div>
 
-      {/* Lightbox Shell */}
-      <div className="relative z-10 min-h-full bg-surface-dim/90 flex flex-col justify-between px-gutter-md sm:px-gutter-xl py-gutter-lg max-w-screen-xl mx-auto">
-        <header className="flex items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-sm">
+      {/* Edge-to-Edge Fullscreen Lightbox Shell */}
+      <div className="relative z-10 w-full min-h-[100dvh] lg:h-[100dvh] bg-surface-dim/90 flex flex-col justify-between px-4 sm:px-8 lg:px-10 py-4 sm:py-5">
+        <header className="flex items-center justify-between gap-gutter-md border-b border-outline-variant pb-3 shrink-0">
           <div className="flex items-center gap-gutter-md min-w-0">
             <span className="font-mono text-mono-sm uppercase text-accent-bright tabular-nums whitespace-nowrap shrink-0">
               {work.seriesLabel}
@@ -194,24 +205,31 @@ export function LightboxModal({
           </div>
         </header>
 
-        <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl py-gutter-md items-center">
-          <div className="lg:col-span-8 flex flex-col gap-gutter-sm">
+        <main className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 py-3 lg:py-4 items-center">
+          <div className="lg:col-span-8 lg:h-full min-h-0 flex flex-col justify-between gap-2.5">
             <LightboxCardCarousel
+              key={selectionKey}
               workKey={selectionKey}
               slides={slides}
-              activeIndex={activeSlideIndex}
+              alt={work.alt}
+              fallbackTitle={work.printTitle}
               articleCode={work.seriesLabel}
               articleLocation={work.location}
-              alt={work.alt}
-              onSelectIndex={selectSlideIndex}
-              onStepLook={stepSlide}
+              requestedIndex={requestedSlide}
+              requestedStep={requestedStep}
+              isFullscreen={isFullscreen}
+              onOpenFullscreen={() => setIsFullscreen(true)}
+              onCloseFullscreen={() => setIsFullscreen(false)}
+              onActiveIndexChange={(idx) =>
+                setActiveSlideState({ key: selectionKey, index: idx })
+              }
             />
 
             {hasSeparateGalleryPhoto && (
               <div
                 role="group"
                 aria-label="Pilih foto tampilan Lightbox"
-                className="flex flex-wrap items-center gap-gutter-sm"
+                className="flex flex-wrap items-center gap-gutter-sm shrink-0"
               >
                 <button
                   type="button"
@@ -221,7 +239,7 @@ export function LightboxModal({
                       (slide) => slide.sourceType === 'gallery'
                     );
                     if (targetIdx >= 0) {
-                      selectSlideIndex(targetIdx);
+                      dispatchIndex(targetIdx);
                     }
                   }}
                   className={`min-h-[44px] px-3.5 border font-mono text-mono-sm uppercase transition-colors cursor-pointer ${
@@ -240,7 +258,7 @@ export function LightboxModal({
                       (slide) => slide.sourceType === 'edition'
                     );
                     if (targetIdx >= 0) {
-                      selectSlideIndex(targetIdx);
+                      dispatchIndex(targetIdx);
                     }
                   }}
                   className={`min-h-[44px] px-3.5 border font-mono text-mono-sm uppercase transition-colors cursor-pointer ${
@@ -255,7 +273,7 @@ export function LightboxModal({
             )}
           </div>
 
-          <div className="lg:col-span-4 flex flex-col gap-gutter-lg">
+          <div className="lg:col-span-4 flex flex-col gap-gutter-lg lg:pr-2">
             <div className="flex flex-col gap-gutter-sm">
               <span className="font-mono text-mono-sm uppercase text-on-surface-variant tabular-nums">
                 {work.editionNumber} · {work.location} · {work.year}
