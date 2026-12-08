@@ -5,15 +5,12 @@ import {
   HERO_NIGHT_WORK,
   HERO_PROFILE_IMAGE,
   HeroMediaConfig,
-  PhotoWork,
 } from '../data/portfolio';
 import { getCropImageStyle, getCropTransformStyle } from '../lib/imageCrop';
 import { EditorialImage } from './EditorialImage';
 
 interface HeroSectionProps {
   heroMedia: HeroMediaConfig;
-  products: PhotoWork[];
-  onInspectWork: (work: PhotoWork) => void;
   onOpenOrderLookup: () => void;
 }
 
@@ -29,41 +26,24 @@ const HERO_HEADLINE_LINES: {
 
 export function HeroSection({
   heroMedia,
-  products,
-  onInspectWork,
   onOpenOrderLookup,
 }: HeroSectionProps) {
-  const baseProfileWork =
-    products.find((p) => p.id === HERO_PROFILE_IMAGE.id) ??
-    products[0] ??
-    HERO_PROFILE_IMAGE;
-  const profileWork: PhotoWork = {
-    ...baseProfileWork,
+  const profilePhoto = {
     image: heroMedia.profileImage,
-    printTitle: heroMedia.profileTitle || baseProfileWork.printTitle,
-    alt: heroMedia.profileAlt || baseProfileWork.alt,
+    alt: heroMedia.profileAlt || HERO_PROFILE_IMAGE.alt,
+    fallbackTitle: heroMedia.profileTitle || HERO_PROFILE_IMAGE.printTitle,
   };
 
-  const baseRightWork =
-    products.find((p) => p.id === HERO_CROSSWALK_WORK.id) ??
-    products[products.length - 1] ??
-    HERO_CROSSWALK_WORK;
-  const rightCardWork: PhotoWork = {
-    ...baseRightWork,
+  const rightCardPhoto = {
     image: heroMedia.rightCardImage,
-    printTitle: heroMedia.rightCardTitle || baseRightWork.printTitle,
-    alt: heroMedia.rightCardAlt || baseRightWork.alt,
+    alt: heroMedia.rightCardAlt || HERO_CROSSWALK_WORK.alt,
+    fallbackTitle: heroMedia.rightCardTitle || HERO_CROSSWALK_WORK.printTitle,
   };
 
-  const baseFrontWork =
-    products.find((p) => p.id === HERO_NIGHT_WORK.id) ??
-    products[0] ??
-    HERO_NIGHT_WORK;
-  const frontPortraitWork: PhotoWork = {
-    ...baseFrontWork,
+  const frontPortraitPhoto = {
     image: heroMedia.leftPortraitImage,
-    printTitle: heroMedia.leftPortraitTitle || baseFrontWork.printTitle,
-    alt: heroMedia.leftPortraitAlt || baseFrontWork.alt,
+    alt: heroMedia.leftPortraitAlt || HERO_NIGHT_WORK.alt,
+    fallbackTitle: heroMedia.leftPortraitTitle || HERO_NIGHT_WORK.printTitle,
   };
 
   return (
@@ -132,11 +112,9 @@ export function HeroSection({
             </div>
 
             <div className="col-span-6 relative">
-              <button
-                type="button"
-                onClick={() => onInspectWork(profileWork)}
-                aria-label={`Inspect ${profileWork.printTitle}`}
-                className="hero-enter-back-left relative w-full aspect-[3/4] overflow-hidden border border-[#242424] group block focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+              <figure
+                data-testid="hero-media-frame"
+                className="hero-enter-back-left relative w-full aspect-[3/4] overflow-hidden border border-[#242424] block select-none"
               >
                 <div
                   className="w-full h-full"
@@ -146,17 +124,17 @@ export function HeroSection({
                   )}
                 >
                   <EditorialImage
-                    src={profileWork.image}
-                    alt={profileWork.alt}
-                    fallbackTitle={profileWork.printTitle}
+                    src={profilePhoto.image}
+                    alt={profilePhoto.alt}
+                    fallbackTitle={profilePhoto.fallbackTitle}
                     style={getCropImageStyle(
                       heroMedia.profileCrop,
                       DEFAULT_HERO_CROP
                     )}
-                    className="hero-card-img w-full h-full object-cover"
+                    className="w-full h-full object-cover pointer-events-none"
                   />
                 </div>
-              </button>
+              </figure>
             </div>
           </div>
 
@@ -170,11 +148,9 @@ export function HeroSection({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onInspectWork(rightCardWork)}
-          aria-label={`Inspect ${rightCardWork.printTitle}`}
-          className="lg:col-span-4 relative min-h-[380px] sm:min-h-[480px] lg:min-h-[560px] xl:min-h-[620px] overflow-hidden border border-[#242424] group text-left hero-enter-back-right focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+        <figure
+          data-testid="hero-media-frame"
+          className="lg:col-span-4 relative min-h-[380px] sm:min-h-[480px] lg:min-h-[560px] xl:min-h-[620px] overflow-hidden border border-[#242424] hero-enter-back-right select-none"
         >
           <div
             className="w-full h-full"
@@ -184,27 +160,25 @@ export function HeroSection({
             )}
           >
             <EditorialImage
-              src={rightCardWork.image}
-              alt={rightCardWork.alt}
-              fallbackTitle={rightCardWork.printTitle}
+              src={rightCardPhoto.image}
+              alt={rightCardPhoto.alt}
+              fallbackTitle={rightCardPhoto.fallbackTitle}
               style={getCropImageStyle(
                 heroMedia.rightCardCrop,
                 DEFAULT_HERO_CROP
               )}
-              className="hero-card-img absolute inset-0 w-full h-full object-cover"
+              className="absolute inset-0 w-full h-full object-cover pointer-events-none"
             />
           </div>
           <span
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(5,5,5,0.85)_0%,rgba(5,5,5,0.18)_32%,transparent_100%)]"
           />
-        </button>
+        </figure>
 
-        <button
-          type="button"
-          onClick={() => onInspectWork(frontPortraitWork)}
-          aria-label={`Inspect ${frontPortraitWork.printTitle}`}
-          className="lg:col-span-4 relative min-h-[380px] sm:min-h-[480px] lg:min-h-[560px] xl:min-h-[620px] overflow-hidden border border-[#242424] group text-left hero-enter-front focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+        <figure
+          data-testid="hero-media-frame"
+          className="lg:col-span-4 relative min-h-[380px] sm:min-h-[480px] lg:min-h-[560px] xl:min-h-[620px] overflow-hidden border border-[#242424] hero-enter-front select-none"
         >
           <div
             className="w-full h-full"
@@ -215,15 +189,15 @@ export function HeroSection({
           >
             <div className="w-full h-full hero-enter-photo-settle">
               <EditorialImage
-                src={frontPortraitWork.image}
-                alt={frontPortraitWork.alt}
-                fallbackTitle={frontPortraitWork.printTitle}
+                src={frontPortraitPhoto.image}
+                alt={frontPortraitPhoto.alt}
+                fallbackTitle={frontPortraitPhoto.fallbackTitle}
                 fetchPriority="high"
                 style={getCropImageStyle(
                   heroMedia.leftPortraitCrop,
                   DEFAULT_HERO_CROP
                 )}
-                className="hero-card-img absolute inset-0 w-full h-full object-cover"
+                className="absolute inset-0 w-full h-full object-cover pointer-events-none"
               />
             </div>
           </div>
@@ -231,7 +205,7 @@ export function HeroSection({
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(5,5,5,0.85)_0%,rgba(5,5,5,0.18)_32%,transparent_100%)]"
           />
-        </button>
+        </figure>
       </main>
 
       <footer className="hero-chrome-bottom flex flex-col sm:flex-row items-center justify-between gap-2 w-full pt-4 sm:pt-6">

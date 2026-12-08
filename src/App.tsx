@@ -15,7 +15,6 @@ import { PublicOrderStatusView } from './data/orders';
 import {
   DEFAULT_STORE_DATA,
   FEATURED_ON_SALE_WORK,
-  HERO_PROFILE_IMAGE,
   ORDER_STATUS_META,
   PhotoWork,
   PrintSizeOption,
@@ -413,22 +412,10 @@ export default function App() {
     storeData.products[0] ??
     null;
 
-  const heroProfileWork: PhotoWork = {
-    ...HERO_PROFILE_IMAGE,
-    image: storeData.heroMedia.profileImage,
-    printTitle: storeData.heroMedia.profileTitle,
-    alt: storeData.heroMedia.profileAlt,
-  };
-  const allInspectableWorks = [heroProfileWork, ...storeData.products];
-
   return (
     <div className="min-h-screen overflow-x-clip bg-[#090909] text-[#F5F5F5] selection:bg-[#F5F5F5] selection:text-[#090909]">
       <HeroSection
         heroMedia={storeData.heroMedia}
-        products={storeData.products}
-        onInspectWork={(work) =>
-          setLightboxState({ work, initialView: 'edition' })
-        }
         onOpenOrderLookup={() => setOrderLookupOpen(true)}
       />
 
@@ -563,7 +550,7 @@ export default function App() {
       <LightboxModal
         work={lightboxState?.work ?? null}
         initialView={lightboxState?.initialView ?? 'edition'}
-        allWorks={allInspectableWorks}
+        allWorks={storeData.products}
         onClose={() => setLightboxState(null)}
         onNavigate={(work) =>
           setLightboxState((prev) => ({

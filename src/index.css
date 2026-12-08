@@ -148,18 +148,6 @@
   }
 }
 
-.hero-card-img {
-  transform: scale(1);
-  will-change: transform;
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.group:hover .hero-card-img,
-.group:focus-visible .hero-card-img {
-  transform: scale(1.03);
-  transition-duration: 500ms;
-}
-
 .gallery-accent-bar {
   transform: scaleX(0);
   transform-origin: left center;
