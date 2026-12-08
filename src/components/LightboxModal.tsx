@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   PhotoWork,
@@ -8,6 +8,7 @@ import {
   getOptionPriceIdr,
 } from '../data/portfolio';
 import { LightboxCardCarousel } from './LightboxCardCarousel';
+import { ResilientImage } from './ResilientImage';
 
 interface LightboxModalProps {
   work: PhotoWork | null;
@@ -41,16 +42,40 @@ export function LightboxModal({
     () => (work ? buildLightboxCarouselSlides(work, initialView) : []),
     [work, initialView]
   );
+  const totalSlides = slides.length;
+
   const [activeSlideState, setActiveSlideState] = useState<{
     key: string;
     index: number;
   }>({ key: '', index: 0 });
-  const [requestedSlide, setRequestedSlide] = useState<{
-    index: number;
-    token: number;
-  } | null>(null);
-  const activeSlideIndex =
+  const rawSlideIndex =
     activeSlideState.key === selectionKey ? activeSlideState.index : 0;
+  const activeSlideIndex =
+    totalSlides > 0
+      ? ((rawSlideIndex % totalSlides) + totalSlides) % totalSlides
+      : 0;
+
+  const selectSlideIndex = useCallback(
+    (nextIndex: number) => {
+      if (!selectionKey || totalSlides === 0) return;
+      const wrapped = ((nextIndex % totalSlides) + totalSlides) % totalSlides;
+      setActiveSlideState({ key: selectionKey, index: wrapped });
+    },
+    [selectionKey, totalSlides]
+  );
+
+  const stepSlide = useCallback(
+    (delta: number) => {
+      if (!selectionKey || totalSlides === 0) return;
+      setActiveSlideState((prev) => {
+        const base = prev.key === selectionKey ? prev.index : 0;
+        const wrapped =
+          (((base + delta) % totalSlides) + totalSlides) % totalSlides;
+        return { key: selectionKey, index: wrapped };
+      });
+    },
+    [selectionKey, totalSlides]
+  );
 
   useEffect(() => {
     if (!work) return;
@@ -59,13 +84,22 @@ export function LightboxModal({
     document.body.style.overflow = 'hidden';
     const currentIndex = allWorks.findIndex((item) => item.id === work.id);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
         onClose();
-      } else if (e.key === 'ArrowRight' && allWorks.length > 1) {
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        stepSlide(1);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        stepSlide(-1);
+      } else if (event.key === 'ArrowRight' && allWorks.length > 1) {
+        event.preventDefault();
         const nextIndex = (currentIndex + 1) % allWorks.length;
         onNavigate(allWorks[nextIndex]);
-      } else if (e.key === 'ArrowLeft' && allWorks.length > 1) {
+      } else if (event.key === 'ArrowLeft' && allWorks.length > 1) {
+        event.preventDefault();
         const prevIndex =
           (currentIndex - 1 + allWorks.length) % allWorks.length;
         onNavigate(allWorks[prevIndex]);
@@ -78,7 +112,7 @@ export function LightboxModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [work, allWorks, onClose, onNavigate]);
+  }, [work, allWorks, onClose, onNavigate, stepSlide]);
 
   if (!work) return null;
 
@@ -88,178 +122,201 @@ export function LightboxModal({
   const nextWork = allWorks[(currentIndex + 1) % allWorks.length];
   const defaultSize = work.sizes[0];
   const activeSlide = slides[activeSlideIndex] ?? slides[0];
+  const backdropWorks = allWorks.slice(0, 4);
+  const unitPriceIdr = getOptionPriceIdr(defaultSize);
+  const primaryActionLabel =
+    work.status === 'PRE_ORDER'
+      ? `PRE-ORDER SIZE ${defaultSize.label}`
+      : `ORDER SIZE ${defaultSize.label}`;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`${work.printTitle} full view`}
-      className="fixed inset-0 z-50 bg-[#090909]/95 flex flex-col justify-between p-4 sm:p-8"
+      className="fixed inset-0 z-50 overflow-y-auto bg-surface text-on-surface"
     >
-      {/* Top Bar */}
-      <div className="flex items-center justify-between gap-3 border-b border-[#242424] pb-3 sm:pb-4">
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-          <span className="font-mono text-[11px] uppercase tabular-nums text-[#5C85C7] shrink-0">
-            {work.seriesLabel}
-          </span>
-          <span className="text-[12px] uppercase tracking-[0.8px] text-[#F5F5F5] truncate">
-            {work.seriesTitle}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => onNavigate(prevWork)}
-            aria-label="Previous article photograph"
-            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center border border-[#242424] text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150 cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate(nextWork)}
-            aria-label="Next article photograph"
-            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center border border-[#242424] text-[#F5F5F5] hover:border-[#F5F5F5] transition-colors duration-150 cursor-pointer"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close lightbox"
-            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-[#3A3A3A] text-[#F5F5F5] hover:border-[#F5F5F5] font-mono text-[11px] uppercase transition-colors duration-150 cursor-pointer"
-          >
-            <span>ESC</span>
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+      {/* Dimmed 4-Column Gallery Backdrop */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs bg-surface-dim opacity-15 pointer-events-none"
+      >
+        {backdropWorks.map((item) => (
+          <ResilientImage
+            key={item.id}
+            src={item.galleryImage || item.image}
+            alt=""
+            className="w-full h-full object-cover grayscale"
+            fallbackCode="ORTECA"
+            fallbackTitle={item.seriesTitle}
+          />
+        ))}
       </div>
 
-      {/* Main Content */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 py-4 sm:py-6 overflow-y-auto items-center max-w-screen-xl mx-auto w-full">
-        <div className="lg:col-span-7 flex flex-col gap-3">
-          <LightboxCardCarousel
-            key={selectionKey}
-            workKey={selectionKey}
-            slides={slides}
-            alt={work.alt}
-            fallbackTitle={work.printTitle}
-            requestedIndex={requestedSlide}
-            onActiveIndexChange={(idx) =>
-              setActiveSlideState({ key: selectionKey, index: idx })
-            }
-          />
-
-          {hasSeparateGalleryPhoto && (
-            <div
-              role="group"
-              aria-label="Pilih foto tampilan Lightbox"
-              className="flex flex-wrap items-center gap-2"
-            >
-              <button
-                type="button"
-                aria-pressed={activeSlide?.sourceType === 'gallery'}
-                onClick={() => {
-                  const targetIdx = slides.findIndex(
-                    (slide) => slide.sourceType === 'gallery'
-                  );
-                  if (targetIdx >= 0) {
-                    setRequestedSlide({ index: targetIdx, token: Date.now() });
-                  }
-                }}
-                className={`min-h-[44px] px-3.5 border font-mono text-[11px] uppercase tracking-[0.4px] transition-colors cursor-pointer ${
-                  activeSlide?.sourceType === 'gallery'
-                    ? 'border-[#5C85C7] bg-[#142238] text-[#F5F5F5]'
-                    : 'border-[#2A2A2A] bg-[#090909] text-[#C4C4C4] hover:border-[#F5F5F5] hover:text-[#F5F5F5]'
-                }`}
-              >
-                FOTO GALLERY
-              </button>
-              <button
-                type="button"
-                aria-pressed={activeSlide?.sourceType === 'edition'}
-                onClick={() => {
-                  const targetIdx = slides.findIndex(
-                    (slide) => slide.sourceType === 'edition'
-                  );
-                  if (targetIdx >= 0) {
-                    setRequestedSlide({ index: targetIdx, token: Date.now() });
-                  }
-                }}
-                className={`min-h-[44px] px-3.5 border font-mono text-[11px] uppercase tracking-[0.4px] transition-colors cursor-pointer ${
-                  activeSlide?.sourceType === 'edition'
-                    ? 'border-[#5C85C7] bg-[#142238] text-[#F5F5F5]'
-                    : 'border-[#2A2A2A] bg-[#090909] text-[#C4C4C4] hover:border-[#F5F5F5] hover:text-[#F5F5F5]'
-                }`}
-              >
-                FOTO EDITION
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="lg:col-span-5 flex flex-col justify-between gap-6">
-          <div className="flex flex-col gap-3">
-            <span className="font-mono text-[11px] uppercase tabular-nums text-[#A3A3A3]">
-              {work.editionNumber} · {work.location} · {work.year}
+      {/* Lightbox Shell */}
+      <div className="relative z-10 min-h-full bg-surface-dim/90 flex flex-col justify-between px-gutter-md sm:px-gutter-xl py-gutter-lg max-w-screen-xl mx-auto">
+        <header className="flex items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-sm">
+          <div className="flex items-center gap-gutter-md min-w-0">
+            <span className="font-mono text-mono-sm uppercase text-accent-bright tabular-nums whitespace-nowrap shrink-0">
+              {work.seriesLabel}
             </span>
-            <h3 className="headline-lg-type text-[#F5F5F5]">
-              {work.printTitle}
-            </h3>
-            <p className="text-[13px] leading-[20px] text-[#A3A3A3]">
-              {work.curatorialNote}
-            </p>
-          </div>
-
-          <div className="border-t border-b border-[#242424] py-4 flex flex-col gap-2">
-            <span className="text-[10px] tracking-[0.6px] uppercase text-[#A3A3A3]">
-              GARMENT &amp; FABRIC NOTES
-            </span>
-            <span className="font-mono text-[11px] leading-[18px] text-[#F5F5F5]">
-              {work.cameraSpecs}
-            </span>
-            <span className="text-[12px] leading-[18px] text-[#A3A3A3]">
-              {work.paperStock}
+            <span className="font-label text-label-sm uppercase text-on-surface truncate">
+              {work.seriesTitle}
             </span>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3">
-            {work.status === 'SOLD_OUT' ? (
-              <span className="flex-1 min-h-[44px] inline-flex items-center justify-center border border-[#3A3A3A] text-[#A3A3A3] px-5 py-3 text-center font-mono text-[12px] tracking-[0.8px] uppercase whitespace-nowrap">
-                EDITION SOLD OUT
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  onAddToBag(
-                    work,
-                    defaultSize,
-                    work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'PURCHASE'
-                  )
-                }
-                className="flex-1 min-h-[44px] inline-flex items-center justify-center bg-[#F5F5F5] text-[#090909] px-5 py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#A3A3A3] transition-colors duration-150 whitespace-nowrap cursor-pointer"
-              >
-                {work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'ORDER'} SIZE{' '}
-                {defaultSize.label}
-                {getOptionPriceIdr(defaultSize) > 0
-                  ? ` · ${formatPriceIdr(getOptionPriceIdr(defaultSize))}`
-                  : ''}
-              </button>
-            )}
+          <div className="flex items-center gap-gutter-xs shrink-0">
             <button
               type="button"
-              onClick={() => {
-                onSelectForEdition(work);
-                onClose();
-              }}
-              className="flex-1 min-h-[44px] inline-flex items-center justify-center border border-[#F5F5F5] bg-[#090909] text-[#F5F5F5] px-5 py-3 text-[12px] tracking-[0.8px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+              onClick={() => onNavigate(prevWork)}
+              aria-label="Previous article photograph"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center border border-outline bg-surface text-on-surface hover:border-primary focus-visible:outline-2 focus-visible:outline-accent-bright transition-colors duration-150"
             >
-              VIEW IN ARTICLE SHOWCASE
+              <ChevronLeft className="w-[18px] h-[18px]" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate(nextWork)}
+              aria-label="Next article photograph"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center border border-outline bg-surface text-on-surface hover:border-primary focus-visible:outline-2 focus-visible:outline-accent-bright transition-colors duration-150"
+            >
+              <ChevronRight className="w-[18px] h-[18px]" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close lightbox"
+              className="min-h-[44px] inline-flex items-center gap-gutter-xs border border-outline bg-surface text-on-surface px-gutter-md font-mono text-mono-sm uppercase hover:border-primary focus-visible:outline-2 focus-visible:outline-accent-bright transition-colors duration-150 whitespace-nowrap shrink-0"
+            >
+              <span>ESC</span>
+              <X className="w-[16px] h-[16px]" aria-hidden="true" />
             </button>
           </div>
-        </div>
+        </header>
+
+        <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl py-gutter-md items-center">
+          <div className="lg:col-span-8 flex flex-col gap-gutter-sm">
+            <LightboxCardCarousel
+              workKey={selectionKey}
+              slides={slides}
+              activeIndex={activeSlideIndex}
+              articleCode={work.seriesLabel}
+              articleLocation={work.location}
+              alt={work.alt}
+              onSelectIndex={selectSlideIndex}
+              onStepLook={stepSlide}
+            />
+
+            {hasSeparateGalleryPhoto && (
+              <div
+                role="group"
+                aria-label="Pilih foto tampilan Lightbox"
+                className="flex flex-wrap items-center gap-gutter-sm"
+              >
+                <button
+                  type="button"
+                  aria-pressed={activeSlide?.sourceType === 'gallery'}
+                  onClick={() => {
+                    const targetIdx = slides.findIndex(
+                      (slide) => slide.sourceType === 'gallery'
+                    );
+                    if (targetIdx >= 0) {
+                      selectSlideIndex(targetIdx);
+                    }
+                  }}
+                  className={`min-h-[44px] px-3.5 border font-mono text-mono-sm uppercase transition-colors cursor-pointer ${
+                    activeSlide?.sourceType === 'gallery'
+                      ? 'border-accent-bright bg-accent text-on-accent'
+                      : 'border-outline bg-surface text-on-surface-variant hover:border-primary hover:text-on-surface'
+                  }`}
+                >
+                  FOTO GALLERY
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={activeSlide?.sourceType === 'edition'}
+                  onClick={() => {
+                    const targetIdx = slides.findIndex(
+                      (slide) => slide.sourceType === 'edition'
+                    );
+                    if (targetIdx >= 0) {
+                      selectSlideIndex(targetIdx);
+                    }
+                  }}
+                  className={`min-h-[44px] px-3.5 border font-mono text-mono-sm uppercase transition-colors cursor-pointer ${
+                    activeSlide?.sourceType === 'edition'
+                      ? 'border-accent-bright bg-accent text-on-accent'
+                      : 'border-outline bg-surface text-on-surface-variant hover:border-primary hover:text-on-surface'
+                  }`}
+                >
+                  FOTO EDITION
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-4 flex flex-col gap-gutter-lg">
+            <div className="flex flex-col gap-gutter-sm">
+              <span className="font-mono text-mono-sm uppercase text-on-surface-variant tabular-nums">
+                {work.editionNumber} · {work.location} · {work.year}
+              </span>
+              <h3 className="font-headline text-headline-lg-mobile sm:text-headline-lg uppercase text-on-surface text-balance">
+                {work.printTitle}
+              </h3>
+              <p className="font-body text-body-md text-on-surface-variant max-w-prose text-pretty">
+                {work.curatorialNote}
+              </p>
+            </div>
+
+            <div className="border-t border-b border-outline-variant py-gutter-md flex flex-col gap-gutter-xs">
+              <span className="font-mono text-mono-sm uppercase text-on-surface-variant">
+                GARMENT &amp; FABRIC NOTES
+              </span>
+              <span className="font-mono text-mono-sm text-on-surface">
+                {work.cameraSpecs}
+              </span>
+              <p className="font-body text-body-md text-on-surface-variant text-pretty">
+                {work.paperStock}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectForEdition(work);
+                  onClose();
+                }}
+                className="min-h-[48px] inline-flex items-center justify-center border border-primary bg-surface text-on-surface px-gutter-md font-mono text-mono-sm uppercase hover:bg-primary hover:text-on-primary focus-visible:outline-2 focus-visible:outline-accent-bright transition-colors duration-150 whitespace-nowrap"
+              >
+                VIEW IN ARTICLE SHOWCASE
+              </button>
+
+              {work.status === 'SOLD_OUT' ? (
+                <div className="min-h-[44px] inline-flex items-center justify-center border border-outline bg-surface-container-low text-on-surface-variant px-gutter-md font-mono text-mono-sm uppercase whitespace-nowrap">
+                  EDITION SOLD OUT
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAddToBag(
+                      work,
+                      defaultSize,
+                      work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'PURCHASE'
+                    )
+                  }
+                  className="min-h-[44px] inline-flex items-center justify-center border border-accent-bright bg-accent text-on-accent px-gutter-md font-mono text-mono-sm uppercase hover:bg-accent-bright hover:text-on-accent-bright focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-150 whitespace-nowrap"
+                >
+                  {primaryActionLabel}
+                  {unitPriceIdr > 0
+                    ? ` · ${formatPriceIdr(unitPriceIdr)}`
+                    : ''}
+                </button>
+              )}
+            </div>
+          </div>
+        </main>
       </div>
     </div>
   );
