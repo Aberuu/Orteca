@@ -18,6 +18,7 @@ interface OnSaleSectionProps {
     size: PrintSizeOption,
     orderType: 'PURCHASE' | 'PRE-ORDER'
   ) => void;
+  onStartPreOrder?: (work: PhotoWork, size: PrintSizeOption) => void;
 }
 
 export function OnSaleSection({
@@ -25,6 +26,7 @@ export function OnSaleSection({
   selectedWork,
   onSelectWork,
   onAddToBag,
+  onStartPreOrder,
 }: OnSaleSectionProps) {
   const [selectedSizeIndex, setSelectedSizeIndex] = useState<number>(0);
 
@@ -213,7 +215,9 @@ export function OnSaleSection({
                 <button
                   type="button"
                   onClick={() =>
-                    onAddToBag(selectedWork, currentSize, 'PRE-ORDER')
+                    onStartPreOrder
+                      ? onStartPreOrder(selectedWork, currentSize)
+                      : onAddToBag(selectedWork, currentSize, 'PRE-ORDER')
                   }
                   className="flex-1 sm:flex-none min-h-[54px] sm:min-h-[58px] inline-flex items-center justify-center border border-[#5C85C7] bg-[#234B8A] text-[#F5F5F5] px-8 sm:px-12 py-2 text-[14px] sm:text-[15px] font-medium leading-[18px] tracking-[1.4px] uppercase hover:bg-[#F5F5F5] hover:text-[#090909] hover:border-[#F5F5F5] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F5F5F5]"
                 >

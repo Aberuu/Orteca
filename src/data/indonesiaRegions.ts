@@ -1004,25 +1004,148 @@ export function resolveShippingZoneKey(
   return 'luar-jawa';
 }
 
+function normalizeZoneText(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\bdiy\b/g, 'di yogyakarta')
+    .replace(/\bdki\b/g, 'dki jakarta')
+    .replace(/\bjateng\b/g, 'jawa tengah')
+    .replace(/\bjabar\b/g, 'jawa barat')
+    .replace(/\bjatim\b/g, 'jawa timur')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const OUTSIDE_JAVA_KEYWORDS = [
+  'sumatera',
+  'kalimantan',
+  'sulawesi',
+  'bali',
+  'nusa tenggara',
+  'maluku',
+  'papua',
+  'aceh',
+  'riau',
+  'jambi',
+  'bengkulu',
+  'lampung',
+  'bangka',
+  'gorontalo',
+];
+
+function stripExcludedPhrases(
+  normalizedText: string
+): { positive: string; excludedTerms: string[]; hasOutsideJavaPhrase: boolean } {
+  const excludedTerms: string[] = [];
+  let hasOutsideJavaPhrase = false;
+
+  const positive = normalizedText
+    .replace(
+      /\b(?:di\s+)?luar\s+(?:pulau\s+)?(jawa\s+(?:tengah|barat|timur)|di\s+yogyakarta|dki\s+jakarta|jabodetabek|banten|pulau\s+jawa|jawa)\b/g,
+      (_match, target: string) => {
+        const cleanTarget = target.trim();
+        excludedTerms.push(cleanTarget);
+        if (cleanTarget === 'pulau jawa' || cleanTarget === 'jawa') {
+          hasOutsideJavaPhrase = true;
+        }
+        return ' ';
+      }
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return { positive, excludedTerms, hasOutsideJavaPhrase };
+}
+
 export function resolveAutoShippingZone(
   provinceName: string,
   cityName: string,
   zones: readonly ShippingZoneOption[]
 ): ShippingZoneOption | undefined {
   if (zones.length === 0) return undefined;
-  const targetZoneKey = resolveShippingZoneKey(provinceName, cityName);
+  const matched = findRegionMatch(cityName, provinceName);
+  const resolvedCity = matched?.city ?? cityName.trim();
+  const resolvedProvName =
+    matched?.province.name ??
+    findProvinceByName(provinceName)?.name ??
+    provinceName.trim();
+  const targetZoneKey = resolveShippingZoneKey(resolvedProvName, resolvedCity);
 
-  const byId = zones.find((z) => z.id === targetZoneKey);
-  if (byId) return byId;
+  const normProv = normalizeZoneText(resolvedProvName);
+  const bareCity = stripRegionPrefix(normalizeQuery(resolvedCity));
+  const isJavaProvince = targetZoneKey !== 'luar-jawa';
 
-  const fallbackLabelHint =
-    targetZoneKey === 'jabodetabek'
-      ? 'jabodetabek'
-      : targetZoneKey === 'jawa'
-        ? 'jawa'
-        : 'luar';
-  const byLabel = zones.find((z) =>
-    z.label.toLowerCase().includes(fallbackLabelHint)
-  );
-  return byLabel ?? zones[0];
+  let bestZone: ShippingZoneOption = zones[0];
+  let bestScore = Number.NEGATIVE_INFINITY;
+
+  for (const zone of zones) {
+    const rawLabel = normalizeZoneText(zone.label || '');
+    const rawDesc = normalizeZoneText(zone.description || '');
+    const labelInfo = stripExcludedPhrases(rawLabel);
+    const descInfo = stripExcludedPhrases(rawDesc);
+    const allExcluded = [...labelInfo.excludedTerms, ...descInfo.excludedTerms];
+    const isOutsideJavaZone =
+      zone.id === 'luar-jawa' ||
+      labelInfo.hasOutsideJavaPhrase ||
+      descInfo.hasOutsideJavaPhrase;
+
+    let score = 0;
+
+    if (bareCity && (labelInfo.positive.includes(bareCity) || descInfo.positive.includes(bareCity))) {
+      score += 100;
+    }
+
+    if (normProv && allExcluded.includes(normProv)) {
+      score -= 60;
+    } else if (normProv) {
+      if (labelInfo.positive.includes(normProv)) score += 60;
+      if (descInfo.positive.includes(normProv)) score += 40;
+    }
+
+    if (targetZoneKey === 'jabodetabek') {
+      if (allExcluded.includes('jabodetabek')) {
+        score -= 60;
+      } else {
+        if (labelInfo.positive.includes('jabodetabek')) score += 60;
+        if (descInfo.positive.includes('jabodetabek')) score += 50;
+        if (zone.id === 'jabodetabek') score += 50;
+      }
+    }
+
+    if (isJavaProvince) {
+      if (isOutsideJavaZone) {
+        score -= 50;
+      } else {
+        if (zone.id === 'jawa') score += 30;
+        if (labelInfo.positive.includes('pulau jawa')) score += 20;
+        // Support Admin custom fallback zones like "Luar Jawa Tengah" for other Java provinces.
+        if (
+          normProv !== 'jawa tengah' &&
+          allExcluded.includes('jawa tengah') &&
+          !isOutsideJavaZone
+        ) {
+          score += 25;
+        }
+      }
+    } else {
+      if (isOutsideJavaZone) score += 60;
+      if (zone.id === 'luar-jawa') score += 50;
+      if (
+        OUTSIDE_JAVA_KEYWORDS.some(
+          (kw) =>
+            labelInfo.positive.includes(kw) || descInfo.positive.includes(kw)
+        )
+      ) {
+        score += 30;
+      }
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestZone = zone;
+    }
+  }
+
+  return bestZone;
 }

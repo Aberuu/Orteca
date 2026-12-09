@@ -1,6 +1,13 @@
 export const ACTIVE_ORDER_STORAGE_KEY = 'orteca_active_order_v1';
 export const BAG_ITEMS_STORAGE_KEY = 'orteca_bag_v1';
 export const CHECKOUT_DRAFT_STORAGE_KEY = 'orteca_checkout_draft_v1';
+export const DIRECT_PREORDER_STORAGE_KEY = 'orteca_direct_preorder_v1';
+
+export interface SavedDirectPreOrder {
+  productId: string;
+  sizeLabel: string;
+  quantity: number;
+}
 
 export interface SavedActiveOrderRef {
   orderCode: string;
@@ -229,6 +236,59 @@ export function clearCheckoutDraft(): void {
   if (!canUseLocalStorage()) return;
   try {
     window.localStorage.removeItem(CHECKOUT_DRAFT_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function readDirectPreOrder(): SavedDirectPreOrder | null {
+  if (!canUseLocalStorage()) return null;
+  try {
+    const raw = window.localStorage.getItem(DIRECT_PREORDER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedDirectPreOrder> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+
+    const productId =
+      typeof parsed.productId === 'string' ? parsed.productId.trim() : '';
+    const sizeLabel =
+      typeof parsed.sizeLabel === 'string' ? parsed.sizeLabel.trim() : '';
+    const qtyRaw = Number(parsed.quantity);
+    const quantity = Number.isInteger(qtyRaw)
+      ? Math.min(20, Math.max(1, qtyRaw))
+      : 1;
+
+    if (!productId || !sizeLabel) return null;
+    return { productId, sizeLabel, quantity };
+  } catch {
+    return null;
+  }
+}
+
+export function writeDirectPreOrder(entry: SavedDirectPreOrder | null): void {
+  if (!canUseLocalStorage()) return;
+  try {
+    if (!entry || !entry.productId.trim() || !entry.sizeLabel.trim()) {
+      window.localStorage.removeItem(DIRECT_PREORDER_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(
+      DIRECT_PREORDER_STORAGE_KEY,
+      JSON.stringify({
+        productId: entry.productId.trim(),
+        sizeLabel: entry.sizeLabel.trim(),
+        quantity: Math.min(20, Math.max(1, Math.round(entry.quantity || 1))),
+      })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearDirectPreOrder(): void {
+  if (!canUseLocalStorage()) return;
+  try {
+    window.localStorage.removeItem(DIRECT_PREORDER_STORAGE_KEY);
   } catch {
     // Ignore storage errors
   }

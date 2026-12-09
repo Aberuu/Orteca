@@ -22,6 +22,7 @@ interface LightboxModalProps {
     size: PrintSizeOption,
     orderType: 'PURCHASE' | 'PRE-ORDER'
   ) => void;
+  onStartPreOrder?: (work: PhotoWork, size: PrintSizeOption) => void;
 }
 
 export function LightboxModal({
@@ -32,6 +33,7 @@ export function LightboxModal({
   onNavigate,
   onSelectForEdition,
   onAddToBag,
+  onStartPreOrder,
 }: LightboxModalProps) {
   const hasSeparateGalleryPhoto = Boolean(
     work?.galleryImage?.trim() &&
@@ -318,11 +320,13 @@ export function LightboxModal({
                 <button
                   type="button"
                   onClick={() =>
-                    onAddToBag(
-                      work,
-                      defaultSize,
-                      work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'PURCHASE'
-                    )
+                    work.status === 'PRE_ORDER' && onStartPreOrder
+                      ? onStartPreOrder(work, defaultSize)
+                      : onAddToBag(
+                          work,
+                          defaultSize,
+                          work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'PURCHASE'
+                        )
                   }
                   className="min-h-[44px] inline-flex items-center justify-center border border-accent-bright bg-accent text-on-accent px-gutter-md font-mono text-mono-sm uppercase hover:bg-accent-bright hover:text-on-accent-bright focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-150 whitespace-nowrap"
                 >

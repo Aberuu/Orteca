@@ -4,6 +4,7 @@ import { AdminPanel } from './components/AdminPanel';
 import { BagDrawer, BagItem } from './components/BagDrawer';
 import { CareFaqSection } from './components/CareFaqSection';
 import { ColophonSection } from './components/ColophonSection';
+import { DirectCheckoutPage } from './components/DirectCheckoutPage';
 import { GallerySection } from './components/GallerySection';
 import { HeroSection } from './components/HeroSection';
 import { LightboxModal } from './components/LightboxModal';
@@ -25,11 +26,15 @@ import {
   normalizePromoAutoHideSeconds,
 } from './data/portfolio';
 import {
+  SavedDirectPreOrder,
+  clearDirectPreOrder,
   clearSavedActiveOrder,
+  readDirectPreOrder,
   readOrderCodeFromUrl,
   readSavedActiveOrder,
   readSavedBagEntries,
   syncOrderCodeInUrl,
+  writeDirectPreOrder,
   writeSavedActiveOrder,
   writeSavedBagEntries,
 } from './lib/checkoutStorage';
@@ -78,6 +83,11 @@ function checkIsAdminLocation(): boolean {
   );
 }
 
+function checkIsCheckoutLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.hash === '#checkout';
+}
+
 export default function App() {
   const [initialCache] = useState<StoreData | null>(() => readCachedStore());
   const [storeData, setStoreData] = useState<StoreData>(
@@ -114,6 +124,10 @@ export default function App() {
   const [orderLookupOpen, setOrderLookupOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [popupDismissed, setPopupDismissed] = useState(false);
+  const [directPreOrder, setDirectPreOrder] =
+    useState<SavedDirectPreOrder | null>(() =>
+      checkIsCheckoutLocation() ? readDirectPreOrder() : null
+    );
   const bagHydratedRef = useRef(false);
   const orderRecoveryAttemptedRef = useRef(false);
 
@@ -300,7 +314,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const syncRoute = () => setIsAdminRoute(checkIsAdminLocation());
+    const syncRoute = () => {
+      setIsAdminRoute(checkIsAdminLocation());
+      setDirectPreOrder(
+        checkIsCheckoutLocation() ? readDirectPreOrder() : null
+      );
+    };
     window.addEventListener('hashchange', syncRoute);
     window.addEventListener('popstate', syncRoute);
     return () => {
@@ -325,6 +344,68 @@ export default function App() {
     window.history.replaceState({}, '', '/');
     setIsAdminRoute(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const directPreOrderWork = directPreOrder
+    ? storeData.products.find(
+        (item) =>
+          item.id === directPreOrder.productId && item.status !== 'SOLD_OUT'
+      ) ?? null
+    : null;
+
+  useEffect(() => {
+    if (!isStoreReady || !directPreOrder || directPreOrderWork) return;
+    clearDirectPreOrder();
+    setDirectPreOrder(null);
+    if (window.location.hash === '#checkout') {
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${window.location.search}`
+      );
+    }
+  }, [isStoreReady, directPreOrder, directPreOrderWork]);
+
+  const handleStartPreOrder = (work: PhotoWork, size: PrintSizeOption) => {
+    const nextEntry: SavedDirectPreOrder = {
+      productId: work.id,
+      sizeLabel: size.label,
+      quantity: 1,
+    };
+    setLightboxState(null);
+    setBagOpen(false);
+    setToastMessage(null);
+    writeDirectPreOrder(nextEntry);
+    setDirectPreOrder(nextEntry);
+    if (window.location.hash !== '#checkout') {
+      window.history.pushState(
+        { view: 'checkout' },
+        '',
+        `${window.location.pathname}${window.location.search}#checkout`
+      );
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const handleUpdateDirectPreOrder = (patch: Partial<SavedDirectPreOrder>) => {
+    setDirectPreOrder((prev) => {
+      if (!prev) return prev;
+      const next: SavedDirectPreOrder = { ...prev, ...patch };
+      writeDirectPreOrder(next);
+      return next;
+    });
+  };
+
+  const handleExitDirectPreOrder = () => {
+    clearDirectPreOrder();
+    setDirectPreOrder(null);
+    if (window.location.hash === '#checkout') {
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${window.location.search}`
+      );
+    }
   };
 
   const handleAddToBag = (
@@ -414,45 +495,78 @@ export default function App() {
 
   return (
     <div className="min-h-screen overflow-x-clip bg-[#090909] text-[#F5F5F5] selection:bg-[#F5F5F5] selection:text-[#090909]">
-      <HeroSection
-        heroMedia={storeData.heroMedia}
-        onOpenOrderLookup={() => setOrderLookupOpen(true)}
-      />
-
-      <OnSaleSection
-        works={storeData.products}
-        selectedWork={selectedEditionWork}
-        onSelectWork={(work) => setSelectedEditionWorkId(work.id)}
-        onAddToBag={handleAddToBag}
-      />
-
-      <GallerySection
-        works={storeData.products}
-        onInspectWork={(work) =>
-          setLightboxState({ work, initialView: 'gallery' })
-        }
-      />
-
-      <CareFaqSection />
-
-      <ColophonSection
-        whatsappNumber={storeData.whatsappNumber}
-        onOpenBag={() => setBagOpen(true)}
-        onOpenOrderLookup={() => setOrderLookupOpen(true)}
-        onOpenAdmin={handleOpenAdmin}
-      />
-
-      {!popupDismissed && !activeOrder && !resumableOrder && (bagItems.length === 0 || bagBannerDismissed) && (
-        <PromoPopup
-          key={`${storeData.promoPopup.position}-${storeData.promoPopup.targetWorkId}-${normalizePromoAutoHideSeconds(storeData.promoPopup.autoHideSeconds)}`}
-          config={storeData.promoPopup}
-          products={storeData.products}
-          onNavigateToEdition={handleNavigateFromPopup}
-          onDismiss={() => setPopupDismissed(true)}
+      {directPreOrder && directPreOrderWork ? (
+        <DirectCheckoutPage
+          work={directPreOrderWork}
+          sizeLabel={directPreOrder.sizeLabel}
+          quantity={directPreOrder.quantity}
+          whatsappNumber={storeData.whatsappNumber}
+          qrisSettings={storeData.qrisSettings}
+          shippingZones={storeData.shippingZones}
+          resumableOrder={resumableOrder}
+          onChangeSize={(sizeLabel) =>
+            handleUpdateDirectPreOrder({ sizeLabel })
+          }
+          onChangeQuantity={(quantity) =>
+            handleUpdateDirectPreOrder({ quantity })
+          }
+          onBack={handleExitDirectPreOrder}
+          onOpenOrderLookup={() => setOrderLookupOpen(true)}
+          onResumeOrder={handleOpenResumableOrder}
+          onOrderCreated={(order, contact) => {
+            setActiveOrder(order);
+            setOrderContact(contact);
+            syncOrderPersistence(order, contact);
+            handleExitDirectPreOrder();
+          }}
         />
+      ) : (
+        <>
+          <HeroSection
+            heroMedia={storeData.heroMedia}
+            onOpenOrderLookup={() => setOrderLookupOpen(true)}
+          />
+
+          <OnSaleSection
+            works={storeData.products}
+            selectedWork={selectedEditionWork}
+            onSelectWork={(work) => setSelectedEditionWorkId(work.id)}
+            onAddToBag={handleAddToBag}
+            onStartPreOrder={handleStartPreOrder}
+          />
+
+          <GallerySection
+            works={storeData.products}
+            onInspectWork={(work) =>
+              setLightboxState({ work, initialView: 'gallery' })
+            }
+          />
+
+          <CareFaqSection />
+
+          <ColophonSection
+            whatsappNumber={storeData.whatsappNumber}
+            onOpenBag={() => setBagOpen(true)}
+            onOpenOrderLookup={() => setOrderLookupOpen(true)}
+            onOpenAdmin={handleOpenAdmin}
+          />
+
+          {!popupDismissed &&
+            !activeOrder &&
+            !resumableOrder &&
+            (bagItems.length === 0 || bagBannerDismissed) && (
+              <PromoPopup
+                key={`${storeData.promoPopup.position}-${storeData.promoPopup.targetWorkId}-${normalizePromoAutoHideSeconds(storeData.promoPopup.autoHideSeconds)}`}
+                config={storeData.promoPopup}
+                products={storeData.products}
+                onNavigateToEdition={handleNavigateFromPopup}
+                onDismiss={() => setPopupDismissed(true)}
+              />
+            )}
+        </>
       )}
 
-      {(() => {
+      {!directPreOrderWork && (() => {
         if (activeOrder || bagOpen || toastMessage) return null;
 
         const barConfig = resumableOrder
@@ -560,6 +674,7 @@ export default function App() {
         }
         onSelectForEdition={scrollToEditionWithWork}
         onAddToBag={handleAddToBag}
+        onStartPreOrder={handleStartPreOrder}
       />
 
       <BagDrawer
