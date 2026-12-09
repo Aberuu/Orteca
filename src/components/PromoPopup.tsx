@@ -9,6 +9,8 @@ import {
 } from '../data/portfolio';
 import { EditorialImage } from './EditorialImage';
 
+const PROMO_POPUP_APPEAR_DELAY_MS = 2000;
+
 interface PromoPopupProps {
   config: PromoPopupConfig;
   products: PhotoWork[];
@@ -32,7 +34,20 @@ export function PromoPopup({
   onNavigateToEdition,
   onDismiss,
 }: PromoPopupProps) {
+  const [isReady, setIsReady] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
+
+  // Delay mount so hero entrance animations settle before showing the popup.
+  useEffect(() => {
+    if (!config.enabled) {
+      setIsReady(false);
+      return;
+    }
+    const appearTimer = window.setTimeout(() => {
+      setIsReady(true);
+    }, PROMO_POPUP_APPEAR_DELAY_MS);
+    return () => window.clearTimeout(appearTimer);
+  }, [config.enabled]);
 
   useEffect(() => {
     if (!isExiting) return;
@@ -42,7 +57,7 @@ export function PromoPopup({
     return () => window.clearTimeout(fallbackTimer);
   }, [isExiting, onDismiss]);
 
-  if (!config.enabled) return null;
+  if (!config.enabled || !isReady) return null;
 
   const activeProducts = products.filter((item) => item.status !== 'SOLD_OUT');
   if (activeProducts.length === 0) return null;
