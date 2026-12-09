@@ -8,6 +8,7 @@ import {
 } from '../data/portfolio';
 import { getCropImageStyle, getCropTransformStyle } from '../lib/imageCrop';
 import { EditorialImage } from './EditorialImage';
+import wordmarkUrl from '../../assets/Logo/WORDMARK.svg';
 
 interface HeroSectionProps {
   heroMedia: HeroMediaConfig;
@@ -54,9 +55,25 @@ export function HeroSection({
       <header className="hero-chrome-top flex items-center justify-between gap-2 sm:gap-4 w-full">
         <a
           href="#top"
-          className="min-h-[44px] inline-flex items-center text-[11px] sm:text-[12px] leading-[16px] tracking-[0.8px] uppercase text-[#F5F5F5] hover:text-[#5C85C7] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
+          aria-label="Orteca Company"
+          className="group min-h-[44px] inline-flex items-center shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#5C85C7]"
         >
-          ORTECA COMPANY
+          <span className="sr-only">ORTECA COMPANY</span>
+          <span
+            data-testid="hero-brand-wordmark"
+            aria-hidden="true"
+            className="block h-[22px] sm:h-[26px] aspect-[882/279] shrink-0 bg-[#F5F5F5] group-hover:bg-[#5C85C7] group-focus-visible:bg-[#5C85C7] transition-colors duration-150"
+            style={{
+              WebkitMaskImage: `url("${wordmarkUrl}")`,
+              maskImage: `url("${wordmarkUrl}")`,
+              WebkitMaskRepeat: 'no-repeat',
+              maskRepeat: 'no-repeat',
+              WebkitMaskPosition: 'left center',
+              maskPosition: 'left center',
+              WebkitMaskSize: 'contain',
+              maskSize: 'contain',
+            }}
+          />
         </a>
 
         <nav
