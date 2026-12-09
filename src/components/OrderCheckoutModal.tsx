@@ -1,6 +1,7 @@
-import { ChangeEvent, useEffect, useId, useState } from 'react';
+import { ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
   Copy,
   MessageCircle,
   PackageCheck,
@@ -59,11 +60,15 @@ export function OrderCheckoutModal({
   onClose,
 }: OrderCheckoutModalProps) {
   const proofInputId = useId();
+  const modalBodyRef = useRef<HTMLDivElement | null>(null);
   const [contactInput, setContactInput] = useState(verificationContact);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [submittedInSessionCode, setSubmittedInSessionCode] = useState<string | null>(
+    null
+  );
   const [copiedField, setCopiedField] = useState<
     'code' | 'total' | 'resi' | null
   >(null);
@@ -75,6 +80,7 @@ export function OrderCheckoutModal({
   useEffect(() => {
     setSelectedFile(null);
     setUploadError(null);
+    setSubmittedInSessionCode(null);
   }, [order?.orderCode]);
 
   useEffect(() => {
@@ -152,7 +158,17 @@ export function OrderCheckoutModal({
         selectedFile
       );
       setSelectedFile(null);
+      setSubmittedInSessionCode(updated.orderCode);
       onOrderUpdated(updated, effectiveContact);
+      const reduceMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.requestAnimationFrame(() => {
+        modalBodyRef.current?.scrollTo({
+          top: 0,
+          behavior: reduceMotion ? 'auto' : 'smooth',
+        });
+      });
     } catch (err) {
       setUploadError(
         err instanceof Error
@@ -212,7 +228,88 @@ export function OrderCheckoutModal({
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 flex flex-col gap-5">
+        <div
+          ref={modalBodyRef}
+          className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 flex flex-col gap-5"
+        >
+          {order.status === 'WAITING_VERIFICATION' && (
+            <section
+              data-testid="order-proof-confirmation"
+              aria-label="Konfirmasi checkout dan bukti pembayaran berhasil"
+              className="border border-[#5C85C7] bg-[#142238]/75 p-4 sm:p-5 flex flex-col gap-4"
+            >
+              <div className="flex items-start gap-3">
+                <CheckCircle2
+                  className="w-5 h-5 text-[#5C85C7] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5C85C7]">
+                    {submittedInSessionCode === order.orderCode
+                      ? 'CHECKOUT & BUKTI TRANSFER BERHASIL'
+                      : 'BUKTI TRANSFER SUDAH TERKIRIM'}
+                  </span>
+                  <h3 className="text-[17px] sm:text-[19px] font-light leading-[24px] uppercase tracking-[0.3px] text-[#F5F5F5]">
+                    {submittedInSessionCode === order.orderCode
+                      ? 'PESANAN & BUKTI TRANSFER BERHASIL'
+                      : 'PEMBAYARAN BERHASIL DIKIRIM'}
+                  </h3>
+                  <p className="text-[13px] leading-[20px] text-[#E5E5E5] text-pretty">
+                    Bukti pembayaran Anda sudah tersimpan di sistem. Pesanan{' '}
+                    <strong className="font-mono text-[#F5F5F5]">
+                      {order.orderCode}
+                    </strong>{' '}
+                    berhasil diproses, sekarang Anda tinggal menunggu chat dari
+                    Admin ke WhatsApp Anda jika sudah di-ACC.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-[#5C85C7]/35 pt-3 text-[11px] font-mono">
+                <div className="border border-[#2A2A2A] bg-[#090909]/90 px-3 py-2 flex items-center justify-between gap-2">
+                  <span className="text-[#A3A3A3] uppercase">KODE ORDER</span>
+                  <span className="text-[#F5F5F5] tabular-nums">
+                    {order.orderCode}
+                  </span>
+                </div>
+                <div className="border border-[#2A2A2A] bg-[#090909]/90 px-3 py-2 flex items-center justify-between gap-2">
+                  <span className="text-[#A3A3A3] uppercase">TOTAL TRANSFER</span>
+                  <span className="text-[#F5F5F5] tabular-nums">
+                    {formatPriceIdr(order.totalIdr)}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-[12px] leading-[18px] text-[#B8B8B8]">
+                Simpan kode pesanan di atas untuk memantau status validasi,
+                proses PO, atau nomor resi sewaktu-waktu melalui menu{' '}
+                <strong className="font-mono font-normal text-[#F5F5F5]">
+                  CEK ORDER
+                </strong>
+                .
+              </p>
+
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="min-h-[44px] px-4 py-2.5 inline-flex items-center justify-center bg-[#F5F5F5] text-[#090909] font-mono text-[11px] uppercase tracking-[0.7px] hover:bg-[#D4D4D4] transition-colors duration-150 cursor-pointer whitespace-nowrap"
+                >
+                  SELESAI &amp; KEMBALI KE KATALOG
+                </button>
+                <a
+                  href={waFollowupHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] px-4 py-2.5 inline-flex items-center justify-center gap-2 border border-[#F5F5F5]/70 bg-[#090909]/80 font-mono text-[11px] uppercase text-[#F5F5F5] hover:bg-[#F5F5F5] hover:text-[#090909] transition-colors duration-150 whitespace-nowrap"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>CHAT ADMIN WA ({waDisplay})</span>
+                </a>
+              </div>
+            </section>
+          )}
+
           {/* Status Banner & Pipeline */}
           <div className="border border-[#242424] bg-[#101010] p-4 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -423,26 +520,6 @@ export function OrderCheckoutModal({
                   </button>
                 </div>
               </div>
-            </div>
-          )}
-
-          {order.status === 'WAITING_VERIFICATION' && (
-            <div className="border border-[#5C85C7]/60 bg-[#142238]/60 p-4 flex flex-col gap-3">
-              <p className="text-[13px] leading-[19px] text-[#F5F5F5]">
-                Bukti pembayaran Anda sudah tersimpan di sistem dan sedang
-                menunggu verifikasi manual oleh Admin. Simpan kode pesanan{' '}
-                <strong className="font-mono">{order.orderCode}</strong> untuk
-                memantau proses Pre-Order dan nomor resi melalui menu Cek Pesanan.
-              </p>
-              <a
-                href={waFollowupHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[44px] w-fit inline-flex items-center gap-2 border border-[#F5F5F5] px-4 py-2 font-mono text-[11px] uppercase text-[#F5F5F5] hover:bg-[#F5F5F5] hover:text-[#090909]"
-              >
-                <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>HUBUNGI ADMIN WA ({waDisplay})</span>
-              </a>
             </div>
           )}
 
