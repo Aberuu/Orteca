@@ -20,6 +20,7 @@ export interface CheckoutFormDraft {
   customerEmail: string;
   customerWhatsapp: string;
   shippingAddress: string;
+  shippingProvince: string;
   shippingCity: string;
   selectedZoneId: string;
   customerNote: string;
@@ -182,6 +183,10 @@ export function readCheckoutDraft(): CheckoutFormDraft | null {
         typeof parsed.shippingAddress === 'string'
           ? parsed.shippingAddress
           : '',
+      shippingProvince:
+        typeof parsed.shippingProvince === 'string'
+          ? parsed.shippingProvince
+          : '',
       shippingCity:
         typeof parsed.shippingCity === 'string' ? parsed.shippingCity : '',
       selectedZoneId:
@@ -201,6 +206,7 @@ export function writeCheckoutDraft(draft: CheckoutFormDraft): void {
     Boolean(draft.customerEmail) ||
     Boolean(draft.customerWhatsapp) ||
     Boolean(draft.shippingAddress) ||
+    Boolean(draft.shippingProvince) ||
     Boolean(draft.shippingCity) ||
     Boolean(draft.customerNote) ||
     Boolean(draft.selectedZoneId);

@@ -34,6 +34,10 @@ import {
 } from '../data/portfolio.js';
 import { clampCrop } from '../lib/imageCrop.js';
 import {
+  findRegionMatch,
+  resolveAutoShippingZone,
+} from '../data/indonesiaRegions.js';
+import {
   notifyOrderCreated,
   notifyOrderStatusChanged,
   notifyProofUploaded,
@@ -942,7 +946,8 @@ export function createApiApp(): Express {
       const customerEmail = sanitizeText(body.customerEmail, '', 160);
       const customerWhatsappRaw = sanitizeText(body.customerWhatsapp, '', 40);
       const shippingAddress = sanitizeText(body.shippingAddress, '', 350);
-      const shippingCity = sanitizeText(body.shippingCity, '', 120);
+      const shippingProvinceInput = sanitizeText(body.shippingProvince, '', 100);
+      const shippingCityInput = sanitizeText(body.shippingCity, '', 120);
       const shippingZoneId = sanitizeText(body.shippingZoneId, '', 40);
       const customerNote = sanitizeText(body.customerNote, '', 300);
 
@@ -965,10 +970,22 @@ export function createApiApp(): Express {
         });
         return;
       }
-      if (!shippingCity) {
+      if (!shippingCityInput) {
         res.status(400).json({ error: 'Kota / kabupaten wajib diisi.' });
         return;
       }
+      const matchedRegion = findRegionMatch(
+        shippingCityInput,
+        shippingProvinceInput
+      );
+      if (!matchedRegion) {
+        res.status(400).json({
+          error:
+            'Provinsi atau kota / kabupaten pengiriman tidak ditemukan di daftar wilayah resmi Indonesia.',
+        });
+        return;
+      }
+      const shippingCity = `${matchedRegion.city}, ${matchedRegion.province.name}`;
 
       const rawItems = Array.isArray(body.items) ? body.items : [];
       if (rawItems.length === 0 || rawItems.length > 20) {
@@ -1046,6 +1063,11 @@ export function createApiApp(): Express {
       }
 
       const selectedZone =
+        resolveAutoShippingZone(
+          matchedRegion.province.name,
+          matchedRegion.city,
+          store.shippingZones
+        ) ??
         store.shippingZones.find((z) => z.id === shippingZoneId) ??
         store.shippingZones[0];
       const shippingCostIdr = selectedZone ? Math.max(0, selectedZone.priceIdr) : 0;

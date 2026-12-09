@@ -395,6 +395,7 @@ export interface CreateOrderPayload {
   customerEmail: string;
   customerWhatsapp: string;
   shippingAddress: string;
+  shippingProvince?: string;
   shippingCity: string;
   shippingZoneId: string;
   customerNote?: string;

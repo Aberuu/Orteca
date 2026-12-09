@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -16,6 +16,13 @@ import {
   ShippingZoneOption,
 } from '../data/orders';
 import {
+  INDONESIA_PROVINCES,
+  findCityInProvince,
+  findProvinceByName,
+  findRegionMatch,
+  resolveAutoShippingZone,
+} from '../data/indonesiaRegions';
+import {
   PhotoWork,
   PrintSizeOption,
   buildWhatsappUrl,
@@ -31,6 +38,7 @@ import {
 } from '../lib/checkoutStorage';
 import { createOrder } from '../lib/storeApi';
 import { EditorialImage } from './EditorialImage';
+import { SearchableRegionSelect } from './SearchableRegionSelect';
 
 export interface BagItem {
   key: string;
@@ -119,7 +127,10 @@ export function BagDrawer({
   resumableOrder,
   onResumeOrder,
 }: BagDrawerProps) {
-  const defaultZoneId = shippingZones[0]?.id || 'jabodetabek';
+  const provinceOptions = useMemo(
+    () => INDONESIA_PROVINCES.map((prov) => prov.name),
+    []
+  );
   const [initialDraft] = useState<CheckoutFormDraft | null>(() =>
     readCheckoutDraft()
   );
@@ -135,15 +146,24 @@ export function BagDrawer({
   const [shippingAddress, setShippingAddress] = useState(
     () => initialDraft?.shippingAddress ?? ''
   );
-  const [shippingCity, setShippingCity] = useState(
-    () => initialDraft?.shippingCity ?? ''
-  );
-  const [selectedZoneId, setSelectedZoneId] = useState(() => {
-    const savedZone = initialDraft?.selectedZoneId;
-    if (savedZone && shippingZones.some((zone) => zone.id === savedZone)) {
-      return savedZone;
+  const [shippingProvince, setShippingProvince] = useState(() => {
+    if (initialDraft?.shippingProvince) {
+      const prov = findProvinceByName(initialDraft.shippingProvince);
+      if (prov) return prov.name;
     }
-    return defaultZoneId;
+    if (initialDraft?.shippingCity) {
+      const matched = findRegionMatch(initialDraft.shippingCity);
+      if (matched) return matched.province.name;
+    }
+    return '';
+  });
+  const [shippingCity, setShippingCity] = useState(() => {
+    const provName =
+      findProvinceByName(initialDraft?.shippingProvince ?? '')?.name ??
+      findRegionMatch(initialDraft?.shippingCity ?? '')?.province.name ??
+      '';
+    if (!provName || !initialDraft?.shippingCity) return '';
+    return findCityInProvince(provName, initialDraft.shippingCity) ?? '';
   });
   const [customerNote, setCustomerNote] = useState(
     () => initialDraft?.customerNote ?? ''
@@ -154,15 +174,33 @@ export function BagDrawer({
   const [waFallbackOrder, setWaFallbackOrder] =
     useState<WhatsappFallbackOrder | null>(null);
 
+  const selectedProvinceObj = useMemo(
+    () => findProvinceByName(shippingProvince),
+    [shippingProvince]
+  );
+  const cityOptions = selectedProvinceObj?.cities ?? [];
+  const resolvedCity =
+    selectedProvinceObj && shippingCity
+      ? findCityInProvince(selectedProvinceObj.name, shippingCity) ?? ''
+      : '';
+  const resolvedAutoZone =
+    selectedProvinceObj && resolvedCity
+      ? resolveAutoShippingZone(
+          selectedProvinceObj.name,
+          resolvedCity,
+          shippingZones
+        )
+      : undefined;
+
   useEffect(() => {
     const hasDraftInput =
       Boolean(customerName) ||
       Boolean(customerEmail) ||
       Boolean(customerWhatsapp) ||
       Boolean(shippingAddress) ||
+      Boolean(shippingProvince) ||
       Boolean(shippingCity) ||
-      Boolean(customerNote) ||
-      (Boolean(selectedZoneId) && selectedZoneId !== defaultZoneId);
+      Boolean(customerNote);
 
     if (!hasDraftInput) {
       clearCheckoutDraft();
@@ -174,8 +212,9 @@ export function BagDrawer({
       customerEmail,
       customerWhatsapp,
       shippingAddress,
+      shippingProvince,
       shippingCity,
-      selectedZoneId,
+      selectedZoneId: resolvedAutoZone?.id ?? '',
       customerNote,
     });
   }, [
@@ -183,17 +222,11 @@ export function BagDrawer({
     customerEmail,
     customerWhatsapp,
     shippingAddress,
+    shippingProvince,
     shippingCity,
-    selectedZoneId,
+    resolvedAutoZone?.id,
     customerNote,
-    defaultZoneId,
   ]);
-
-  useEffect(() => {
-    if (!shippingZones.some((z) => z.id === selectedZoneId)) {
-      setSelectedZoneId(shippingZones[0]?.id || 'jabodetabek');
-    }
-  }, [shippingZones, selectedZoneId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -214,15 +247,38 @@ export function BagDrawer({
   );
   const hasAllPriced = items.length > 0 && !hasAnyUnpriced;
   const canCheckoutQris = qrisSettings.enabled && hasAllPriced && subtotalIdr > 0;
-  const selectedZone =
-    shippingZones.find((z) => z.id === selectedZoneId) ?? shippingZones[0];
+  const hasCompleteRegion = Boolean(selectedProvinceObj && resolvedCity);
+  const selectedZone = resolvedAutoZone;
   const shippingCostIdr = selectedZone?.priceIdr ?? 0;
   const estimatedTotal = subtotalIdr + shippingCostIdr;
+
+  const handleProvinceChange = (nextProvince: string) => {
+    setShippingProvince(nextProvince);
+    setSubmitError(null);
+    if (!nextProvince) {
+      setShippingCity('');
+      return;
+    }
+    if (shippingCity && !findCityInProvince(nextProvince, shippingCity)) {
+      setShippingCity('');
+    }
+  };
+
+  const handleCityChange = (nextCity: string) => {
+    setShippingCity(nextCity);
+    setSubmitError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canCheckoutQris) {
       handleOpenWhatsappOrder();
+      return;
+    }
+    if (!selectedProvinceObj || !resolvedCity) {
+      setSubmitError(
+        'Pilih Provinsi dan Kota / Kabupaten pengiriman dari daftar terlebih dahulu.'
+      );
       return;
     }
     if (isSubmittingQris) return;
@@ -235,7 +291,8 @@ export function BagDrawer({
         customerEmail: customerEmail.trim(),
         customerWhatsapp: customerWhatsapp.trim(),
         shippingAddress: shippingAddress.trim(),
-        shippingCity: shippingCity.trim(),
+        shippingProvince: selectedProvinceObj.name,
+        shippingCity: `${resolvedCity}, ${selectedProvinceObj.name}`,
         shippingZoneId: selectedZone?.id || 'jabodetabek',
         customerNote: customerNote.trim() || undefined,
         items: items.map((item) => ({
@@ -263,12 +320,18 @@ export function BagDrawer({
     const trimmedName = customerName.trim();
     const trimmedWa = customerWhatsapp.trim();
     const trimmedAddress = shippingAddress.trim();
-    const trimmedCity = shippingCity.trim();
     if (!trimmedName || !trimmedWa) {
       setSubmitError('Lengkapi Nama Lengkap dan No. WhatsApp terlebih dahulu.');
       return;
     }
+    if (!selectedProvinceObj || !resolvedCity) {
+      setSubmitError(
+        'Pilih Provinsi dan Kota / Kabupaten pengiriman dari daftar terlebih dahulu.'
+      );
+      return;
+    }
 
+    const formattedLocation = `${resolvedCity}, ${selectedProvinceObj.name}`;
     const reference = `ORT-WA-${Math.floor(1000 + Math.random() * 9000)}`;
     const summaryText = buildWhatsappSummary(
       items,
@@ -277,7 +340,7 @@ export function BagDrawer({
       trimmedName,
       trimmedWa,
       trimmedAddress,
-      trimmedCity,
+      formattedLocation,
       selectedZone?.label || 'Standard',
       shippingCostIdr,
       reference
@@ -541,7 +604,7 @@ export function BagDrawer({
         {items.length > 0 && !waFallbackOrder && (
           <form
             onSubmit={handleSubmit}
-            className="border-t border-[#242424] px-4 sm:px-6 py-4 bg-[#101010] flex flex-col gap-2.5 max-h-[58svh] overflow-y-auto"
+            className="border-t border-[#242424] px-4 sm:px-6 py-4 bg-[#101010] flex flex-col gap-2.5 max-h-[62svh] overflow-y-auto"
           >
             <div className="flex flex-col gap-1 pb-1 border-b border-[#242424]">
               <div className="flex items-center justify-between text-[11px] text-[#A3A3A3]">
@@ -553,12 +616,16 @@ export function BagDrawer({
               {canCheckoutQris && (
                 <div className="flex items-center justify-between text-[11px] text-[#A3A3A3]">
                   <span className="uppercase tracking-[0.5px]">
-                    ONGKIR ({selectedZone?.label})
+                    {hasCompleteRegion && selectedZone
+                      ? `ONGKIR (${selectedZone.label})`
+                      : 'ONGKIR'}
                   </span>
                   <span className="font-mono tabular-nums text-[#F5F5F5]">
-                    {shippingCostIdr > 0
-                      ? formatPriceIdr(shippingCostIdr)
-                      : 'IDR 0'}
+                    {!hasCompleteRegion
+                      ? 'PILIH LOKASI'
+                      : shippingCostIdr > 0
+                        ? formatPriceIdr(shippingCostIdr)
+                        : 'IDR 0'}
                   </span>
                 </div>
               )}
@@ -628,32 +695,49 @@ export function BagDrawer({
               className="w-full min-h-[44px] bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[16px] sm:text-[13px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                type="text"
-                required={canCheckoutQris}
-                value={shippingCity}
-                onChange={(e) => setShippingCity(e.target.value)}
-                placeholder="KOTA / KABUPATEN"
-                aria-label="Kota pengiriman"
-                className="w-full min-h-[44px] bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[16px] sm:text-[13px] text-[#F5F5F5] placeholder:text-[#A3A3A3]/70 focus:border-[#F5F5F5] focus:outline-none"
+            <div className="flex flex-col gap-2">
+              <SearchableRegionSelect
+                ariaLabel="Provinsi pengiriman"
+                placeholder="CARI / PILIH PROVINSI TUJUAN"
+                value={shippingProvince}
+                options={provinceOptions}
+                required
+                onChange={handleProvinceChange}
               />
-              <select
-                value={selectedZoneId}
-                onChange={(e) => setSelectedZoneId(e.target.value)}
-                aria-label="Zona ongkos kirim"
-                className="w-full min-h-[44px] bg-[#090909] border border-[#3A3A3A] px-3 py-2 text-[16px] sm:text-[13px] text-[#F5F5F5] focus:border-[#F5F5F5] focus:outline-none"
+              <SearchableRegionSelect
+                ariaLabel="Kota pengiriman"
+                placeholder={
+                  shippingProvince
+                    ? `CARI / PILIH KOTA DI ${shippingProvince.toUpperCase()}`
+                    : 'PILIH PROVINSI TERLEBIH DAHULU'
+                }
+                value={resolvedCity}
+                options={cityOptions}
+                disabled={!selectedProvinceObj}
+                required
+                onChange={handleCityChange}
+              />
+              <div
+                data-testid="auto-shipping-zone-summary"
+                className="border border-[#242424] bg-[#0B0B0B] px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
               >
-                {shippingZones.map((zone) => (
-                  <option key={zone.id} value={zone.id}>
-                    {zone.label} (
-                    {zone.priceIdr > 0
-                      ? formatPriceIdr(zone.priceIdr)
-                      : 'IDR 0 / Admin'}
-                    )
-                  </option>
-                ))}
-              </select>
+                {hasCompleteRegion && selectedZone ? (
+                  <>
+                    <span className="font-mono uppercase text-[#C4C4C4] truncate">
+                      ZONA OTOMATIS · {selectedZone.label}
+                    </span>
+                    <span className="font-mono tabular-nums text-[#5C85C7] shrink-0">
+                      {shippingCostIdr > 0
+                        ? formatPriceIdr(shippingCostIdr)
+                        : 'IDR 0'}
+                    </span>
+                  </>
+                ) : (
+                  <span className="font-mono text-[#A3A3A3]">
+                    Ongkir dihitung otomatis setelah Provinsi dan Kota dipilih.
+                  </span>
+                )}
+              </div>
             </div>
 
             {canCheckoutQris && (
