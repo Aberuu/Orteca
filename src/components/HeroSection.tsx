@@ -8,7 +8,7 @@ import {
 } from '../data/portfolio';
 import { getCropImageStyle, getCropTransformStyle } from '../lib/imageCrop';
 import { EditorialImage } from './EditorialImage';
-import wordmarkUrl from '../../assets/Logo/WORDMARK.svg';
+import wordmarkUrl from '../assets/logo/WORDMARK.svg';
 
 interface HeroSectionProps {
   heroMedia: HeroMediaConfig;
