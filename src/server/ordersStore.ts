@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Redis } from '@upstash/redis';
-import { put } from '@vercel/blob';
 import {
   OrderItemSnapshot,
   OrderStatus,
@@ -16,6 +15,19 @@ import { normalizeWhatsappNumber } from '../data/portfolio.js';
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const REDIS_ORDERS_KEY = 'orteca:orders';
 
+export class ProofStorageUnavailableError extends Error {
+  readonly statusCode = 503;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'ProofStorageUnavailableError';
+  }
+}
+
+function isVercelRuntime(): boolean {
+  return IS_VERCEL || Boolean(process.env.VERCEL);
+}
+
 function getDataDir(): string {
   return path.resolve(process.env.ORTECA_DATA_DIR || 'data');
 }
@@ -28,7 +40,7 @@ export function getProofsDir(): string {
   return path.join(getDataDir(), 'proofs');
 }
 
-function getSupabaseAdminConfig(): {
+export function getSupabaseAdminConfig(): {
   url: string;
   serviceRoleKey: string;
 } | null {
@@ -36,6 +48,20 @@ function getSupabaseAdminConfig(): {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !serviceRoleKey) return null;
   return { url, serviceRoleKey };
+}
+
+// Supports both legacy JWT service_role keys (eyJ...) and modern Supabase sb_secret_ keys.
+export function buildSupabaseAdminHeaders(
+  serviceRoleKey: string,
+  extra?: Record<string, string>
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: serviceRoleKey,
+  };
+  if (!serviceRoleKey.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${serviceRoleKey}`;
+  }
+  return extra ? { ...headers, ...extra } : headers;
 }
 
 function getRedisClient(): Redis | null {
@@ -233,10 +259,7 @@ export async function listOrders(): Promise<StoreOrder[]> {
     const res = await fetch(
       `${sb.url}/rest/v1/orteca_orders?select=*&order=created_at.desc`,
       {
-        headers: {
-          apikey: sb.serviceRoleKey,
-          Authorization: `Bearer ${sb.serviceRoleKey}`,
-        },
+        headers: buildSupabaseAdminHeaders(sb.serviceRoleKey),
       }
     );
     if (!res.ok) {
@@ -279,10 +302,7 @@ export async function getOrderByCode(
     const res = await fetch(
       `${sb.url}/rest/v1/orteca_orders?order_code=eq.${encodeURIComponent(normalizedCode)}&select=*&limit=1`,
       {
-        headers: {
-          apikey: sb.serviceRoleKey,
-          Authorization: `Bearer ${sb.serviceRoleKey}`,
-        },
+        headers: buildSupabaseAdminHeaders(sb.serviceRoleKey),
       }
     );
     if (!res.ok) {
@@ -304,12 +324,10 @@ export async function insertOrder(order: StoreOrder): Promise<StoreOrder> {
   if (sb) {
     const res = await fetch(`${sb.url}/rest/v1/orteca_orders`, {
       method: 'POST',
-      headers: {
-        apikey: sb.serviceRoleKey,
-        Authorization: `Bearer ${sb.serviceRoleKey}`,
+      headers: buildSupabaseAdminHeaders(sb.serviceRoleKey, {
         'Content-Type': 'application/json',
         Prefer: 'return=representation',
-      },
+      }),
       body: JSON.stringify(toSupabaseRow(order)),
     });
     if (!res.ok) {
@@ -353,12 +371,10 @@ export async function updateOrderByCode(
       `${sb.url}/rest/v1/orteca_orders?order_code=eq.${encodeURIComponent(updated.orderCode)}`,
       {
         method: 'PATCH',
-        headers: {
-          apikey: sb.serviceRoleKey,
-          Authorization: `Bearer ${sb.serviceRoleKey}`,
+        headers: buildSupabaseAdminHeaders(sb.serviceRoleKey, {
           'Content-Type': 'application/json',
           Prefer: 'return=representation',
-        },
+        }),
         body: JSON.stringify(toSupabaseRow(updated)),
       }
     );
@@ -403,34 +419,28 @@ export async function saveOrderProofImage(
       `${sb.url}/storage/v1/object/orteca-proofs/${objectKey}`,
       {
         method: 'POST',
-        headers: {
-          apikey: sb.serviceRoleKey,
-          Authorization: `Bearer ${sb.serviceRoleKey}`,
+        headers: buildSupabaseAdminHeaders(sb.serviceRoleKey, {
           'Content-Type': mimeType,
           'x-upsert': 'true',
-        },
+        }),
         body: new Uint8Array(buffer),
       }
     );
     if (res.ok) {
       return { storage: 'supabase_private', storedPath: objectKey };
     }
-    console.warn(
-      `[orteca-orders] Supabase bucket orteca-proofs upload returned ${res.status}, falling back if available.`
+    console.error(
+      `[orteca-orders] Supabase private bucket orteca-proofs upload failed with HTTP ${res.status}. Refusing public fallback.`
+    );
+    throw new ProofStorageUnavailableError(
+      'Storage privat bukti pembayaran sedang tidak tersedia. Silakan coba beberapa saat lagi.'
     );
   }
 
-  if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
-    const blob = await put(`proofs/${filename}`, buffer, {
-      access: 'public',
-      contentType: mimeType,
-    });
-    return { storage: 'vercel_blob', storedPath: blob.url };
-  }
-
-  if (IS_VERCEL) {
-    throw new Error(
-      'Storage bukti bayar belum terhubung. Aktifkan Vercel Blob (BLOB_READ_WRITE_TOKEN) atau bucket privat Supabase orteca-proofs.'
+  // Never fall back to public Vercel Blob for private customer payment proofs.
+  if (isVercelRuntime()) {
+    throw new ProofStorageUnavailableError(
+      'Storage privat bukti pembayaran belum terkonfigurasi. Hubungi admin untuk bantuan.'
     );
   }
 
@@ -453,11 +463,9 @@ export async function resolveAdminProofPreviewUrl(
           `${sb.url}/storage/v1/object/sign/orteca-proofs/${order.paymentProofUrl}`,
           {
             method: 'POST',
-            headers: {
-              apikey: sb.serviceRoleKey,
-              Authorization: `Bearer ${sb.serviceRoleKey}`,
+            headers: buildSupabaseAdminHeaders(sb.serviceRoleKey, {
               'Content-Type': 'application/json',
-            },
+            }),
             body: JSON.stringify({ expiresIn: 300 }),
           }
         );

@@ -43,6 +43,7 @@ import {
   notifyProofUploaded,
 } from './notifications.js';
 import {
+  ProofStorageUnavailableError,
   getLocalProofFilePath,
   getOrderByCode,
   insertOrder,
@@ -53,6 +54,13 @@ import {
   toPublicOrderView,
   updateOrderByCode,
 } from './ordersStore.js';
+import {
+  getClientIp,
+  hitRateLimit,
+  peekRateLimit,
+  resetRateLimit,
+  sendRateLimitResponse,
+} from './rateLimit.js';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -788,13 +796,37 @@ export function createApiApp(): Express {
     });
   });
 
-  app.post('/api/admin/login', (req, res) => {
+  app.post('/api/admin/login', async (req, res) => {
+    const clientIp = getClientIp(req);
+    const totalCheck = await hitRateLimit('admin_login_total', clientIp, 20, 900);
+    if (!totalCheck.allowed) {
+      sendRateLimitResponse(
+        res,
+        totalCheck.retryAfterSeconds,
+        'Terlalu banyak percobaan login. Coba lagi dalam beberapa menit.'
+      );
+      return;
+    }
+
+    const failLock = await peekRateLimit('admin_login_fail', clientIp, 5);
+    if (!failLock.allowed) {
+      sendRateLimitResponse(
+        res,
+        failLock.retryAfterSeconds,
+        'Akses login dikunci sementara karena terlalu banyak percobaan gagal. Coba lagi dalam beberapa menit.'
+      );
+      return;
+    }
+
     const submitted =
       typeof req.body?.password === 'string' ? req.body.password : '';
     if (!submitted || !safeEqualStrings(submitted, adminPassword)) {
+      await hitRateLimit('admin_login_fail', clientIp, 5, 900);
       res.status(401).json({ error: 'Password admin tidak sesuai.' });
       return;
     }
+
+    await resetRateLimit('admin_login_fail', clientIp);
     const { token, expiresAt } = signSessionToken(sessionSecret, sessionTtlMs);
     res.setHeader(
       'Set-Cookie',
@@ -932,6 +964,21 @@ export function createApiApp(): Express {
 
   app.post('/api/orders', async (req, res) => {
     try {
+      const rateLimit = await hitRateLimit(
+        'orders_create',
+        getClientIp(req),
+        8,
+        600
+      );
+      if (!rateLimit.allowed) {
+        sendRateLimitResponse(
+          res,
+          rateLimit.retryAfterSeconds,
+          'Terlalu banyak permintaan pembuatan pesanan. Tunggu sebentar sebelum mencoba lagi.'
+        );
+        return;
+      }
+
       const store = await readStoreData();
       if (!store.qrisSettings.enabled) {
         res.status(400).json({
@@ -1143,6 +1190,21 @@ export function createApiApp(): Express {
 
   app.post('/api/orders/lookup', async (req, res) => {
     try {
+      const rateLimit = await hitRateLimit(
+        'orders_lookup',
+        getClientIp(req),
+        20,
+        600
+      );
+      if (!rateLimit.allowed) {
+        sendRateLimitResponse(
+          res,
+          rateLimit.retryAfterSeconds,
+          'Terlalu banyak percobaan cek pesanan. Coba lagi dalam beberapa menit.'
+        );
+        return;
+      }
+
       const orderCode = sanitizeText(req.body?.orderCode, '', 40).toUpperCase();
       const contact = sanitizeText(req.body?.contact, '', 160);
       if (!orderCode || !contact) {
@@ -1172,6 +1234,21 @@ export function createApiApp(): Express {
 
   app.post('/api/orders/:code/proof', async (req, res) => {
     try {
+      const rateLimit = await hitRateLimit(
+        'orders_proof',
+        getClientIp(req),
+        8,
+        600
+      );
+      if (!rateLimit.allowed) {
+        sendRateLimitResponse(
+          res,
+          rateLimit.retryAfterSeconds,
+          'Terlalu banyak percobaan unggah bukti pembayaran. Coba lagi sebentar lagi.'
+        );
+        return;
+      }
+
       const orderCode = sanitizeText(req.params.code, '', 40).toUpperCase();
       const contact = sanitizeText(req.body?.contact, '', 160);
       if (!orderCode || !contact) {
@@ -1261,6 +1338,11 @@ export function createApiApp(): Express {
       void notifyProofUploaded(updated, store.orderEmail);
       res.json({ order: toPublicOrderView(updated, store.qrisSettings) });
     } catch (err) {
+      if (err instanceof ProofStorageUnavailableError) {
+        console.error('[orteca-api] POST /api/orders/:code/proof storage unavailable:', err);
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
       const msg =
         err instanceof Error ? err.message : 'Gagal mengunggah bukti bayar.';
       console.error('[orteca-api] POST /api/orders/:code/proof failed:', err);
