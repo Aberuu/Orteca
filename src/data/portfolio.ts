@@ -494,9 +494,10 @@ export const SERIES_WORKS: PhotoWork[] = [
     editionNumber: 'ARTICLE 01 / 04',
     year: '©2024',
     location: 'Biru Benhur · Oversized Fit',
-    image: '/src/assets/images/series_1_stargazer_img7314.jpg',
+    image: '/src/assets/images/edited/edition_art1.jpg',
+    galleryImage: '/src/assets/images/carousel/art1_01.jpg',
     carouselImages: [...DEFAULT_ARTICLE_CAROUSEL_IMAGES['series-1']],
-    alt: 'Article 01: Model wearing royal blue Stargazer oversized graphic tee beside a spiral staircase',
+    alt: 'Article 01: Stargazer oversized royal blue graphic tee lookbook',
     cameraSpecs: "Cotton combed 24's · Plastisol screen print",
     paperStock:
       "Oversized royal blue tee in Cotton combed 24's with durable plastisol back artwork.",
@@ -516,9 +517,10 @@ export const SERIES_WORKS: PhotoWork[] = [
     editionNumber: 'ARTICLE 02 / 04',
     year: '©2025',
     location: 'Cream White · Illustrated Capsule',
-    image: '/src/assets/images/series_2_lookbook_02.jpg',
+    image: '/src/assets/images/edited/edition_art2.jpg',
+    galleryImage: '/src/assets/images/carousel/art2_01.jpg',
     carouselImages: [...DEFAULT_ARTICLE_CAROUSEL_IMAGES['series-2']],
-    alt: 'Article 02: Three models wearing cream-white Grey Matter illustrated graphic tees under a concrete pavilion',
+    alt: 'Article 02: Model wearing cream-white Grey Matter illustrated graphic tee under a pavilion',
     cameraSpecs: 'Minimalist Philosophical Graphic T-Shirt',
     paperStock:
       'Cream-white graphic tee illustrating an open book, thorns, doves, sun, and signature Grey Matter wordmark.',
@@ -540,7 +542,8 @@ export const SERIES_WORKS: PhotoWork[] = [
     editionNumber: 'ARTICLE 03 / 04',
     year: '©2026',
     location: 'Matte Black · Enzyme Wash',
-    image: '/src/assets/images/series_3_graphic_dscf2490.jpg',
+    image: '/src/assets/images/edited/edition_art3.jpg',
+    galleryImage: '/src/assets/images/carousel/art3_01.jpg',
     carouselImages: [...DEFAULT_ARTICLE_CAROUSEL_IMAGES['series-3']],
     alt: 'Article 03: Portrait of a model in a black Childhood Becomes Survival graphic tee with crimson hands artwork',
     cameraSpecs: 'Cotton enzyme wash 24s · Plastisol screen print',
@@ -563,10 +566,10 @@ export const SERIES_WORKS: PhotoWork[] = [
     editionNumber: 'ARTICLE 04 / 04',
     year: '©2026',
     location: 'Closing Article 2026 · Pre-Order',
-    image: '/src/assets/images/edition_onsale_img0450.jpg',
-    galleryImage: '/src/assets/images/series_4_unwritten_img0385.jpg',
+    image: '/src/assets/images/edited/edition_art4.jpg',
+    galleryImage: '/src/assets/images/carousel/art4_01.jpg',
     carouselImages: [...DEFAULT_ARTICLE_CAROUSEL_IMAGES['series-4']],
-    alt: 'Article 04: Two models wearing white navy-trimmed Unwritten by Others ringer tees',
+    alt: 'Article 04: Models wearing white navy-trimmed Unwritten by Others ringer tees',
     cameraSpecs: 'Ringer T-Shirt & Apparel Series · Pre-Order Based',
     paperStock:
       'White ringer tee with cobalt collar and sleeve trim, crimson-navy typography, and swallow motif ("freedom is a choice").',
@@ -586,13 +589,15 @@ export const HERO_CROSSWALK_WORK = SERIES_WORKS[3];
 export const DEFAULT_STORE_DATA: StoreData = {
   products: SERIES_WORKS,
   heroMedia: {
-    profileImage: SERIES_WORKS[0].image,
+    profileImage: '/src/assets/images/series_1_stargazer_img7314.jpg',
     profileTitle: SERIES_WORKS[0].printTitle,
-    profileAlt: SERIES_WORKS[0].alt,
-    rightCardImage: FEATURED_ON_SALE_WORK.image,
+    profileAlt:
+      'Model wearing royal blue Stargazer oversized graphic tee beside a spiral staircase',
+    rightCardImage: '/src/assets/images/edition_onsale_img0450.jpg',
     rightCardTitle: FEATURED_ON_SALE_WORK.printTitle,
-    rightCardAlt: FEATURED_ON_SALE_WORK.alt,
-    leftPortraitImage: HERO_NIGHT_WORK.image,
+    rightCardAlt:
+      'Two models wearing white navy-trimmed Unwritten by Others ringer tees',
+    leftPortraitImage: '/src/assets/images/series_3_graphic_dscf2490.jpg',
     leftPortraitTitle: HERO_NIGHT_WORK.printTitle,
     leftPortraitAlt: HERO_NIGHT_WORK.alt,
   },
@@ -637,7 +642,18 @@ const LEGACY_NOTE_PREFIXES = [
   '"Born into conflict, raised by survival." Terinspirasi ketangguhan anak-anak',
 ];
 
-// Upgrade untouched Francesco Gioia placeholders on stored data without overwriting uploaded Blob URLs or crops.
+const LEGACY_STATIC_EDITION_IMAGES = new Set([
+  '/src/assets/images/series_1_stargazer_img7314.jpg',
+  '/src/assets/images/series_2_lookbook_02.jpg',
+  '/src/assets/images/series_3_graphic_dscf2490.jpg',
+  '/src/assets/images/edition_onsale_img0450.jpg',
+]);
+
+const LEGACY_STATIC_GALLERY_IMAGES = new Set([
+  '/src/assets/images/series_4_unwritten_img0385.jpg',
+]);
+
+// Upgrade untouched placeholders on stored data without overwriting uploaded Blob URLs or crops.
 export function migrateLegacyStoreData(input: StoreData): StoreData {
   const canonicalById = new Map(SERIES_WORKS.map((item) => [item.id, item]));
 
@@ -666,6 +682,14 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
     const usesLegacyNote = LEGACY_NOTE_PREFIXES.some((prefix) =>
       product.curatorialNote.startsWith(prefix)
     );
+    const usesLegacyEditionImg =
+      Boolean(matchedCanonical) &&
+      LEGACY_STATIC_EDITION_IMAGES.has(product.image.trim());
+    const trimmedGallery = product.galleryImage?.trim() || '';
+    const usesLegacyGalleryImg =
+      Boolean(matchedCanonical?.galleryImage) &&
+      (LEGACY_STATIC_GALLERY_IMAGES.has(trimmedGallery) ||
+        (usesLegacyEditionImg && !trimmedGallery));
 
     const hydratedCarouselImages = Array.isArray(product.carouselImages)
       ? product.carouselImages
@@ -691,6 +715,10 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
 
     return {
       ...product,
+      image: usesLegacyEditionImg ? canonical.image : product.image,
+      ...(usesLegacyGalleryImg && canonical.galleryImage
+        ? { galleryImage: canonical.galleryImage }
+        : {}),
       ...(hydratedCarouselImages !== undefined
         ? { carouselImages: hydratedCarouselImages }
         : {}),

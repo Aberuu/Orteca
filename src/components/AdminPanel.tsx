@@ -378,7 +378,7 @@ function createNewProduct(existingCount: number): PhotoWork {
     editionNumber: `ARTICLE ${nextNum}`,
     year: `©${new Date().getFullYear()}`,
     location: 'Pre-Order Based',
-    image: SERIES_WORKS[3]?.image || '/src/assets/images/edition_onsale_img0450.jpg',
+    image: SERIES_WORKS[3]?.image || '/src/assets/images/edited/edition_art4.jpg',
     alt: `Article ${nextNum}: Orteca Company lookbook apparel`,
     cameraSpecs: "Cotton combed 24's · Plastisol screen print",
     paperStock: 'Oversized garment silhouette crafted for everyday comfort.',
