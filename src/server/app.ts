@@ -378,7 +378,7 @@ function normalizeStoreData(input: unknown): StoreData {
             curatorialNote: sanitizeText(
               item.curatorialNote,
               'Creativity has no limit. Pre-order release by Orteca Company.',
-              600
+              3000
             ),
             status,
             sizes: normalizeSizes(item.sizes),

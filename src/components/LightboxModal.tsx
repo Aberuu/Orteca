@@ -275,7 +275,7 @@ export function LightboxModal({
             )}
           </div>
 
-          <div className="lg:col-span-4 flex flex-col gap-gutter-lg lg:pr-2">
+          <div className="lg:col-span-4 min-h-0 lg:max-h-full lg:overflow-y-auto flex flex-col gap-gutter-lg lg:pr-2 py-1">
             <div className="flex flex-col gap-gutter-sm">
               <span className="font-mono text-mono-sm uppercase text-on-surface-variant tabular-nums">
                 {work.editionNumber} · {work.location} · {work.year}
@@ -283,9 +283,20 @@ export function LightboxModal({
               <h3 className="font-headline text-headline-lg-mobile sm:text-headline-lg uppercase text-on-surface text-balance">
                 {work.printTitle}
               </h3>
-              <p className="font-body text-body-md text-on-surface-variant max-w-prose text-pretty">
-                {work.curatorialNote}
-              </p>
+              <div className="flex flex-col gap-3">
+                {work.curatorialNote
+                  .split(/\n{2,}/)
+                  .map((para) => para.trim())
+                  .filter(Boolean)
+                  .map((para, idx) => (
+                    <p
+                      key={idx}
+                      className="font-body text-body-md text-on-surface-variant max-w-prose text-pretty leading-relaxed"
+                    >
+                      {para}
+                    </p>
+                  ))}
+              </div>
             </div>
 
             <div className="border-t border-b border-outline-variant py-gutter-md flex flex-col gap-gutter-xs">

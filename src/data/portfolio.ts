@@ -396,8 +396,10 @@ export const SERIES_WORKS: PhotoWork[] = [
     cameraSpecs: "Cotton combed 24's · Plastisol screen print",
     paperStock:
       "Oversized royal blue tee in Cotton combed 24's with durable plastisol back artwork.",
-    curatorialNote:
-      'Orteca debut article ("The Beginning"), inspired by Vincent van Gogh\'s Starry Night: a reminder to keep looking up and chasing big dreams.',
+    curatorialNote: [
+      'Kami percaya bahwa setiap orang adalah pemimpi yang memiliki potensi untuk mencapai bintang-bintang. Dengan tema "Stargazer" kami ingin mengekspresikan semangat dan ambisi kami untuk merealisasikan mimpi-mimpi besar. Istilah "Stargazer" merujuk pada seseorang yang mengagumi langit malam, melihat bintang-bintang dan merasakan keajaiban di dalamnya. Ini mencerminkan latar belakang kami, sekelompok pemimpi yang berusaha menyalurkan ide, emosi, dan keresahan kami ke dalam setiap karya. Kami percaya bahwa dengan keberanian dan kreativitas, setiap mimpi dapat menjadi kenyataan.',
+      'Kami dengan bangga mempersembahkan kaos oversized "Stargazer" dalam warna biru benhur, yang mengingatkan kita akan keindahan langit malam saat diterangi bintang. Terbuat dari bahan cotton combed 24\'s yang nyaman dan berkualitas, serta dilengkapi dengan sablon plastisol yang tahan lama, kaos ini bukan hanya fashion statement, tetapi juga simbol dari keberanian untuk bermimpi dan berusaha mewujudkannya. Setiap detil dirancang untuk mengingatkan kita bahwa kita adalah para stargazers yang terus menatap langit, meraih mimpi-mimpi kita.',
+    ].join('\n\n'),
     status: 'SOLD_OUT',
     sizes: cloneGarmentSizes(),
   },
@@ -416,8 +418,12 @@ export const SERIES_WORKS: PhotoWork[] = [
     cameraSpecs: 'Minimalist Philosophical Graphic T-Shirt',
     paperStock:
       'Cream-white graphic tee illustrating an open book, thorns, doves, sun, and signature Grey Matter wordmark.',
-    curatorialNote:
-      '"Dalam kebimbangan, lahir keberanian." Menggambarkan kedalaman pikiran dan keberanian untuk tetap melangkah di tengah ketidakpastian.',
+    curatorialNote: [
+      'Grey matter menggambarkan kedalaman emosional dan intelektual, di mana pikiran-pikiran liar, pertanyaan filosofis, serta kekhawatiran hidup sering kali berputar tanpa henti. Abu-abu mencerminkan ketidakpastian dan ambiguitas, tetapi juga keseimbangan antara logika dan intuisi.',
+      'Grey matter cocok untuk menggambarkan mereka yang selalu ingin mencari jawaban, merasakan banyak hal, dan terus belajar dari perjalanan hidup. Kita sebagai teenagers sering kali mengkhawatirkan tentang segala hal dalam hidup dan berada dalam lingkaran kebimbangan, namun temukan sebuah warna pada abu-abu di dalam hidup. Grey matter adalah pengingat bahwa kekuatan terbesar manusia ada di pikirannya.',
+      'Bagi banyak remaja, fase pencarian jati diri sering kali penuh dengan kebimbangan. Memilih jurusan, mengejar mimpi, hingga menghadapi tekanan sosial adalah tantangan yang nyata. Namun, di sinilah makna sejati dari Grey Matter berperan. Alih-alih melihat kebimbangan sebagai hambatan, jadikanlah itu sebagai tanda bahwa kamu sedang berkembang. Karena dalam kebimbangan, ada peluang untuk menemukan keberanian dan membentuk masa depanmu sendiri.',
+      'Orteca menghadirkan Grey Matter sebagai simbol dari perjalanan ini. Bukan sekadar t-shirt, tetapi sebuah pernyataan bahwa kita semua pernah berada di persimpangan ketidakpastian. Desain yang minimalis dengan sentuhan filosofi ini bertujuan untuk mengingatkan bahwa kebimbangan bukanlah akhir, melainkan awal dari keberanian yang lebih besar. Jadi, apakah kamu sedang berada dalam fase ragu? Jangan takut. Gunakan momen ini untuk bertanya, bereksplorasi, dan akhirnya melangkah dengan keberanian. Karena dalam kebimbangan, lahir keberanian untuk melangkah.',
+    ].join('\n\n'),
     status: 'SOLD_OUT',
     sizes: cloneGarmentSizes(),
   },
@@ -436,8 +442,11 @@ export const SERIES_WORKS: PhotoWork[] = [
     cameraSpecs: 'Cotton enzyme wash 24s · Plastisol screen print',
     paperStock:
       'Cotton enzyme wash 24s combed fabric for a softer handfeel, matte black tone, and breathable daily wear.',
-    curatorialNote:
-      '"Born into conflict, raised by survival." Terinspirasi ketangguhan anak-anak di tengah konflik, disertai grafis belakang "God, Hold Them Close".',
+    curatorialNote: [
+      'Masa kecil seharusnya menjadi waktu bagi setiap anak untuk bermain, belajar, bermimpi, dan mengenal dunia tanpa harus memikirkan apa pun selain menjadi anak-anak. Namun, bagi mereka yang tumbuh di tengah peperangan, kenyataan berkata lain. Rumah yang seharusnya menjadi tempat berlindung berubah menjadi tempat yang penuh ketidakpastian. Kehidupan yang seharusnya dipenuhi tawa dan harapan justru diwarnai rasa takut, kehilangan, dan perjuangan untuk bertahan hidup.',
+      'When Childhood Becomes Survival mengangkat realitas anak-anak yang harus menghadapi kerasnya perang di usia ketika mereka bahkan belum sepenuhnya memahami apa yang sedang terjadi. Mereka kehilangan kesempatan untuk menikmati masa kecil, terpisah dari keluarga, kehilangan tempat tinggal, bahkan harus mengubur mimpi-mimpi sederhana yang seharusnya bisa mereka raih. Di saat anak-anak lain sibuk memikirkan masa depan, sebagian dari mereka justru harus memikirkan bagaimana melewati hari esok.',
+      'Melalui artikel ini, Orteca ingin mengajak kita melihat bahwa di balik setiap konflik, ada kehidupan anak-anak yang ikut terdampak dan masa depan yang terancam. Sebuah pengingat bahwa setiap anak, di mana pun mereka dilahirkan, berhak mendapatkan masa kecil yang aman, kesempatan untuk bermimpi, dan kebebasan untuk menjalani hidup. Karena tidak seharusnya ada anak yang harus belajar bertahan hidup sebelum sempat benar-benar menikmati masa kecilnya.',
+    ].join('\n\n'),
     status: 'SOLD_OUT',
     sizes: cloneGarmentSizes(),
   },
@@ -518,6 +527,9 @@ const LEGACY_NOTE_PREFIXES = [
   'Deep forest canopy',
   'Twin Unwritten ringer tees photographed across outdoor',
   'Limited archival edition from the London collection.',
+  'Orteca debut article ("The Beginning"), inspired by Vincent van Gogh',
+  '"Dalam kebimbangan, lahir keberanian." Menggambarkan kedalaman pikiran',
+  '"Born into conflict, raised by survival." Terinspirasi ketangguhan anak-anak',
 ];
 
 // Upgrade untouched Francesco Gioia placeholders on stored data without overwriting uploaded Blob URLs or crops.
