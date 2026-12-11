@@ -24,6 +24,7 @@ import {
   getOptionPriceIdr,
   migrateLegacyStoreData,
   normalizePromoAutoHideSeconds,
+  resolveTeeVariantSelection,
 } from './data/portfolio';
 import {
   SavedDirectPreOrder,
@@ -367,9 +368,13 @@ export default function App() {
   }, [isStoreReady, directPreOrder, directPreOrderWork]);
 
   const handleStartPreOrder = (work: PhotoWork, size: PrintSizeOption) => {
+    const resolved = resolveTeeVariantSelection(work, undefined, size.label);
     const nextEntry: SavedDirectPreOrder = {
       productId: work.id,
-      sizeLabel: size.label,
+      sizeLabel: resolved.activeSize?.label ?? size.label,
+      ...(resolved.activeVariant
+        ? { teeType: resolved.activeVariant.label }
+        : {}),
       quantity: 1,
     };
     setLightboxState(null);
@@ -499,13 +504,14 @@ export default function App() {
         <DirectCheckoutPage
           work={directPreOrderWork}
           sizeLabel={directPreOrder.sizeLabel}
+          teeType={directPreOrder.teeType}
           quantity={directPreOrder.quantity}
           whatsappNumber={storeData.whatsappNumber}
           qrisSettings={storeData.qrisSettings}
           shippingZones={storeData.shippingZones}
           resumableOrder={resumableOrder}
-          onChangeSize={(sizeLabel) =>
-            handleUpdateDirectPreOrder({ sizeLabel })
+          onChangeVariant={(sizeLabel, teeType) =>
+            handleUpdateDirectPreOrder({ sizeLabel, teeType })
           }
           onChangeQuantity={(quantity) =>
             handleUpdateDirectPreOrder({ quantity })

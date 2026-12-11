@@ -288,7 +288,9 @@ export function AdminOrdersTab({ onPendingCountChange }: AdminOrdersTabProps) {
                     className="flex justify-between gap-2 text-[12px] border-b border-[#1E1E1E] pb-1.5"
                   >
                     <span className="text-[#F5F5F5]">
-                      {item.printTitle} (Size {item.sizeLabel}) x{item.quantity}
+                      {item.printTitle} (
+                      {item.teeType ? `${item.teeType}, ` : ''}Size{' '}
+                      {item.sizeLabel}) x{item.quantity}
                     </span>
                     <span className="font-mono text-[#F5F5F5] tabular-nums">
                       {formatPriceIdr(item.lineTotalIdr)}

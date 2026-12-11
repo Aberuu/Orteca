@@ -97,7 +97,7 @@ function formatItemsSummary(order: StoreOrder): string {
   return order.items
     .map(
       (item, idx) =>
-        `${idx + 1}. ${item.printTitle} (Size ${item.sizeLabel}) x${item.quantity} = ${formatPriceIdr(item.lineTotalIdr)}`
+        `${idx + 1}. ${item.printTitle} (${item.teeType ? `${item.teeType}, ` : ''}Size ${item.sizeLabel}) x${item.quantity} = ${formatPriceIdr(item.lineTotalIdr)}`
     )
     .join('\n');
 }

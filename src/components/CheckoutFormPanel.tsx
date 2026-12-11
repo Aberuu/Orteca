@@ -32,6 +32,7 @@ import { SearchableRegionSelect } from './SearchableRegionSelect';
 export interface CheckoutItemEntry {
   work: PhotoWork;
   size: PrintSizeOption;
+  teeType?: string;
   orderType: 'PURCHASE' | 'PRE-ORDER';
   quantity: number;
 }
@@ -61,7 +62,7 @@ function buildWhatsappSummary(
       unit > 0
         ? formatPriceIdr(unit * item.quantity)
         : 'Konfirmasi harga ke Admin';
-    return `${idx + 1}. ${item.work.printTitle} (${item.orderType}, Size ${item.size.label}) x${item.quantity} - ${linePrice}`;
+    return `${idx + 1}. ${item.work.printTitle} (${item.orderType}${item.teeType ? `, ${item.teeType}` : ''}, Size ${item.size.label}) x${item.quantity} - ${linePrice}`;
   });
   const subtotalLine =
     hasAllPriced && subtotalIdr > 0
@@ -383,6 +384,7 @@ export function CheckoutFormPanel({
         items: items.map((item) => ({
           productId: item.work.id,
           sizeLabel: item.size.label,
+          ...(item.teeType ? { teeType: item.teeType } : {}),
           quantity: item.quantity,
         })),
       });

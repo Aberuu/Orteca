@@ -539,7 +539,8 @@ export function OrderCheckoutModal({
                       {item.printTitle}
                     </span>
                     <span className="font-mono text-[10px] text-[#A3A3A3]">
-                      Size {item.sizeLabel} x{item.quantity} ({item.orderType})
+                      {item.teeType ? `${item.teeType} · ` : ''}Size{' '}
+                      {item.sizeLabel} x{item.quantity} ({item.orderType})
                     </span>
                   </div>
                   <span className="font-mono text-[12px] tabular-nums text-[#F5F5F5] shrink-0">

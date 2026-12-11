@@ -38,6 +38,13 @@ export interface PrintSizeOption {
   priceIdr?: number;
 }
 
+export interface TeeVariantOption {
+  id: string;
+  label: string;
+  maxSizeLabel?: string;
+  sizes: PrintSizeOption[];
+}
+
 export interface PhotoWork {
   id: string;
   indexNumber: string;
@@ -58,6 +65,7 @@ export interface PhotoWork {
   curatorialNote: string;
   status: ProductSaleStatus;
   sizes: PrintSizeOption[];
+  teeVariants?: TeeVariantOption[];
 }
 
 export interface HeroMediaConfig {
@@ -141,6 +149,102 @@ export const DEFAULT_GARMENT_SIZES: PrintSizeOption[] = [
 
 function cloneGarmentSizes(): PrintSizeOption[] {
   return DEFAULT_GARMENT_SIZES.map((item) => ({ ...item }));
+}
+
+const BABY_TEE_ALLOWED_SIZES = new Set(['XXS', 'XS', 'S', 'M', 'L']);
+
+export function filterSizesUpToL(sizes: PrintSizeOption[]): PrintSizeOption[] {
+  const filtered = sizes
+    .filter((size) => BABY_TEE_ALLOWED_SIZES.has(size.label.trim().toUpperCase()))
+    .map((size) => ({ ...size }));
+  if (filtered.length > 0) return filtered;
+  return sizes.slice(0, 3).map((size) => ({ ...size }));
+}
+
+export function buildArticle4TeeVariants(
+  baseSizes: PrintSizeOption[]
+): TeeVariantOption[] {
+  return [
+    {
+      id: 'REGULER',
+      label: 'REGULER',
+      sizes: baseSizes.map((size) => ({ ...size })),
+    },
+    {
+      id: 'BABY TEE',
+      label: 'BABY TEE',
+      maxSizeLabel: 'L',
+      sizes: filterSizesUpToL(baseSizes),
+    },
+  ];
+}
+
+export function syncArticle4TeeVariants(
+  baseSizes: PrintSizeOption[]
+): TeeVariantOption[] {
+  return buildArticle4TeeVariants(baseSizes);
+}
+
+export function resolveWorkTeeVariants(
+  work: Pick<PhotoWork, 'id' | 'sizes' | 'teeVariants'>
+): TeeVariantOption[] {
+  if (Array.isArray(work.teeVariants) && work.teeVariants.length > 0) {
+    return work.teeVariants;
+  }
+  if (work.id === 'series-4') {
+    return buildArticle4TeeVariants(work.sizes);
+  }
+  return [];
+}
+
+export function resolveTeeVariantSelection(
+  work: Pick<PhotoWork, 'id' | 'sizes' | 'teeVariants'>,
+  requestedTeeType?: string,
+  requestedSizeLabel?: string
+): {
+  variants: TeeVariantOption[];
+  activeVariant: TeeVariantOption | null;
+  availableSizes: PrintSizeOption[];
+  activeSize: PrintSizeOption | undefined;
+} {
+  const variants = resolveWorkTeeVariants(work);
+  if (variants.length === 0) {
+    const matchedSize =
+      work.sizes.find(
+        (s) =>
+          s.label.trim().toLowerCase() ===
+          (requestedSizeLabel ?? '').trim().toLowerCase()
+      ) ?? work.sizes[0];
+    return {
+      variants: [],
+      activeVariant: null,
+      availableSizes: work.sizes,
+      activeSize: matchedSize,
+    };
+  }
+
+  const normalizedType = (requestedTeeType ?? '').trim().toLowerCase();
+  const activeVariant =
+    variants.find(
+      (v) =>
+        v.id.trim().toLowerCase() === normalizedType ||
+        v.label.trim().toLowerCase() === normalizedType
+    ) ?? variants[0];
+
+  const availableSizes =
+    activeVariant.sizes.length > 0 ? activeVariant.sizes : work.sizes;
+  const normalizedSize = (requestedSizeLabel ?? '').trim().toLowerCase();
+  const matchedSize =
+    availableSizes.find((s) => s.label.trim().toLowerCase() === normalizedSize) ??
+    availableSizes[availableSizes.length - 1] ??
+    availableSizes[0];
+
+  return {
+    variants,
+    activeVariant,
+    availableSizes,
+    activeSize: matchedSize,
+  };
 }
 
 function isLegacyPrintSizeList(sizes: PrintSizeOption[] | undefined): boolean {
@@ -470,6 +574,7 @@ export const SERIES_WORKS: PhotoWork[] = [
       'Closing article of 2026. Merepresentasikan keberanian mengambil kendali atas kisah hidup sendiri tanpa didikte batasan orang lain.',
     status: 'PRE_ORDER',
     sizes: cloneGarmentSizes(),
+    teeVariants: buildArticle4TeeVariants(cloneGarmentSizes()),
   },
 ];
 
@@ -570,11 +675,26 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
         ? [...matchedCanonical.carouselImages]
         : undefined;
 
+    const normalizedSizes = isLegacyPrintSizeList(product.sizes)
+      ? cloneGarmentSizes()
+      : product.sizes.map((sz) => ({
+          ...sz,
+          priceIdr: getOptionPriceIdr(sz),
+        }));
+
+    const existingVariants =
+      Array.isArray(product.teeVariants) && product.teeVariants.length > 0
+        ? product.teeVariants
+        : product.id === 'series-4'
+          ? buildArticle4TeeVariants(normalizedSizes)
+          : undefined;
+
     return {
       ...product,
       ...(hydratedCarouselImages !== undefined
         ? { carouselImages: hydratedCarouselImages }
         : {}),
+      ...(existingVariants ? { teeVariants: existingVariants } : {}),
       seriesLabel: usesLegacyLabel
         ? canonical.seriesLabel
         : product.seriesLabel,
@@ -594,12 +714,7 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
       curatorialNote: usesLegacyNote
         ? canonical.curatorialNote
         : product.curatorialNote,
-      sizes: isLegacyPrintSizeList(product.sizes)
-        ? cloneGarmentSizes()
-        : product.sizes.map((sz) => ({
-            ...sz,
-            priceIdr: getOptionPriceIdr(sz),
-          })),
+      sizes: normalizedSizes,
     };
   });
 

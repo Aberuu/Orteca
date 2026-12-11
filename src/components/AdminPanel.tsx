@@ -39,6 +39,7 @@ import {
   getOptionPriceIdr,
   normalizePromoAutoHideSeconds,
   parseIdrDigits,
+  syncArticle4TeeVariants,
 } from '../data/portfolio';
 import {
   DEFAULT_QRIS_SETTINGS,
@@ -791,21 +792,34 @@ export function AdminPanel({
     });
   };
 
+  const applySyncedSizes = (
+    work: PhotoWork,
+    nextSizes: PrintSizeOption[]
+  ): PhotoWork => ({
+    ...work,
+    sizes: nextSizes,
+    ...(work.id === 'series-4' ||
+    (Array.isArray(work.teeVariants) && work.teeVariants.length > 0)
+      ? { teeVariants: syncArticle4TeeVariants(nextSizes) }
+      : {}),
+  });
+
   const updateSizeRow = (
     productId: string,
     sizeIdx: number,
     patch: Partial<PrintSizeOption>
   ) => {
-    updateProduct(productId, (work) => ({
-      ...work,
-      sizes: work.sizes.map((s, i) => (i === sizeIdx ? { ...s, ...patch } : s)),
-    }));
+    updateProduct(productId, (work) =>
+      applySyncedSizes(
+        work,
+        work.sizes.map((s, i) => (i === sizeIdx ? { ...s, ...patch } : s))
+      )
+    );
   };
 
   const addSizeRow = (productId: string) => {
-    updateProduct(productId, (work) => ({
-      ...work,
-      sizes: [
+    updateProduct(productId, (work) =>
+      applySyncedSizes(work, [
         ...work.sizes,
         {
           label: 'XXL',
@@ -813,17 +827,17 @@ export function AdminPanel({
           priceGbp: 0,
           priceIdr: 0,
         },
-      ],
-    }));
+      ])
+    );
   };
 
   const removeSizeRow = (productId: string, sizeIdx: number) => {
     updateProduct(productId, (work) => {
       if (work.sizes.length <= 1) return work;
-      return {
-        ...work,
-        sizes: work.sizes.filter((_, idx) => idx !== sizeIdx),
-      };
+      return applySyncedSizes(
+        work,
+        work.sizes.filter((_, idx) => idx !== sizeIdx)
+      );
     });
   };
 
@@ -1527,9 +1541,16 @@ export function AdminPanel({
 
                 <div className="border-t border-[#242424] pt-5 flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
-                      UKURAN KAOS &amp; HARGA (IDR, 0 = VIA WA)
-                    </h3>
+                    <div className="flex flex-col gap-1">
+                      <h3 className="font-mono text-[11px] uppercase tracking-[0.5px] text-[#F5F5F5]">
+                        UKURAN KAOS &amp; HARGA (IDR, 0 = VIA WA)
+                      </h3>
+                      {selectedProduct.id === 'series-4' && (
+                        <span className="font-mono text-[10px] uppercase tracking-[0.4px] text-[#5C85C7]">
+                          VARIAN ARTIKEL 04: REGULER (SEMUA UKURAN) · BABY TEE (MAKS. UKURAN L, HARGA SAMA)
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={() => addSizeRow(selectedProduct.id)}

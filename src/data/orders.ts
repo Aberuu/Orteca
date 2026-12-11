@@ -36,6 +36,7 @@ export interface OrderItemSnapshot {
   seriesTitle: string;
   printTitle: string;
   sizeLabel: string;
+  teeType?: string;
   orderType: 'PURCHASE' | 'PRE-ORDER';
   quantity: number;
   unitPriceIdr: number;

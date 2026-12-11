@@ -27,10 +27,14 @@ import {
   ProductSaleStatus,
   PromoPopupConfig,
   StoreData,
+  TeeVariantOption,
+  buildArticle4TeeVariants,
+  filterSizesUpToL,
   getOptionPriceIdr,
   migrateLegacyStoreData,
   normalizePromoAutoHideSeconds,
   normalizeWhatsappNumber,
+  resolveWorkTeeVariants,
 } from '../data/portfolio.js';
 import { clampCrop } from '../lib/imageCrop.js';
 import {
@@ -335,9 +339,46 @@ function normalizeStoreData(input: unknown): StoreData {
           const status: ProductSaleStatus = VALID_STATUSES.has(item.status)
             ? item.status
             : 'BOTH';
+          const normalizedSizes = normalizeSizes(item.sizes);
+          const id = sanitizeText(item.id, `work-${idx + 1}`, 80);
+
+          let teeVariants: TeeVariantOption[] | undefined;
+          if (Array.isArray(item.teeVariants) && item.teeVariants.length > 0) {
+            const cleaned: TeeVariantOption[] = [];
+            for (const rawVar of item.teeVariants.slice(0, 6)) {
+              if (!rawVar || typeof rawVar !== 'object') continue;
+              const v = rawVar as Partial<TeeVariantOption>;
+              const vId = sanitizeText(v.id || v.label, 'REGULER', 40).toUpperCase();
+              const vLabel = sanitizeText(v.label || v.id, vId, 40).toUpperCase();
+              const rawMax = sanitizeText(v.maxSizeLabel, '', 16).toUpperCase();
+              const isBabyTee = vId === 'BABY TEE' || rawMax === 'L';
+              const variantSizes = isBabyTee
+                ? filterSizesUpToL(
+                    Array.isArray(v.sizes) && v.sizes.length > 0
+                      ? normalizeSizes(v.sizes)
+                      : normalizedSizes
+                  )
+                : normalizeSizes(
+                    Array.isArray(v.sizes) && v.sizes.length > 0
+                      ? v.sizes
+                      : normalizedSizes
+                  );
+              cleaned.push({
+                id: vId,
+                label: vLabel,
+                ...(rawMax || isBabyTee ? { maxSizeLabel: rawMax || 'L' } : {}),
+                sizes: variantSizes,
+              });
+            }
+            if (cleaned.length > 0) {
+              teeVariants = cleaned;
+            }
+          } else if (id === 'series-4') {
+            teeVariants = buildArticle4TeeVariants(normalizedSizes);
+          }
 
           return {
-            id: sanitizeText(item.id, `work-${idx + 1}`, 80),
+            id,
             indexNumber: indexStr,
             seriesLabel: sanitizeText(
               item.seriesLabel,
@@ -381,7 +422,8 @@ function normalizeStoreData(input: unknown): StoreData {
               3000
             ),
             status,
-            sizes: normalizeSizes(item.sizes),
+            sizes: normalizedSizes,
+            ...(teeVariants ? { teeVariants } : {}),
             ...(item.editionCrop
               ? { editionCrop: clampCrop(item.editionCrop, DEFAULT_EDITION_CROP) }
               : {}),
@@ -1051,6 +1093,7 @@ export function createApiApp(): Express {
         const entry = rawItem as Record<string, unknown>;
         const productId = sanitizeText(entry.productId, '', 80);
         const sizeLabel = sanitizeText(entry.sizeLabel, '', 40);
+        const requestedTeeType = sanitizeText(entry.teeType, '', 40);
         const qtyRaw = Number(entry.quantity);
         if (
           !productId ||
@@ -1075,12 +1118,47 @@ export function createApiApp(): Express {
           return;
         }
 
-        const sizeOpt = product.sizes.find(
+        const productVariants = resolveWorkTeeVariants(product);
+        let authoritativeTeeType: string | undefined;
+        let allowedSizes = product.sizes;
+
+        if (productVariants.length > 0) {
+          const matchedVariant = requestedTeeType
+            ? productVariants.find(
+                (v) =>
+                  v.id.trim().toLowerCase() === requestedTeeType.toLowerCase() ||
+                  v.label.trim().toLowerCase() === requestedTeeType.toLowerCase()
+              )
+            : productVariants[0];
+
+          if (!matchedVariant) {
+            res.status(400).json({
+              error: `Tipe kaos ${requestedTeeType} tidak tersedia pada ${product.printTitle}.`,
+            });
+            return;
+          }
+
+          authoritativeTeeType = matchedVariant.label;
+          allowedSizes = matchedVariant.sizes;
+        } else if (requestedTeeType) {
+          res.status(400).json({
+            error: `Artikel ${product.printTitle} tidak memiliki opsi tipe kaos.`,
+          });
+          return;
+        }
+
+        const sizeOpt = allowedSizes.find(
           (s) => s.label.trim().toLowerCase() === sizeLabel.toLowerCase()
         );
         if (!sizeOpt) {
+          const maxCapNote =
+            authoritativeTeeType && authoritativeTeeType.toUpperCase() === 'BABY TEE'
+              ? ' (maksimal ukuran L)'
+              : '';
           res.status(400).json({
-            error: `Ukuran ${sizeLabel} tidak tersedia pada ${product.printTitle}.`,
+            error: authoritativeTeeType
+              ? `Ukuran ${sizeLabel} tidak tersedia untuk tipe ${authoritativeTeeType}${maxCapNote} pada ${product.printTitle}.`
+              : `Ukuran ${sizeLabel} tidak tersedia pada ${product.printTitle}.`,
           });
           return;
         }
@@ -1101,6 +1179,7 @@ export function createApiApp(): Express {
           seriesTitle: product.seriesTitle,
           printTitle: product.printTitle,
           sizeLabel: sizeOpt.label,
+          ...(authoritativeTeeType ? { teeType: authoritativeTeeType } : {}),
           orderType: product.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'PURCHASE',
           quantity: qtyRaw,
           unitPriceIdr,

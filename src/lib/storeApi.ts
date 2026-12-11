@@ -402,6 +402,7 @@ export interface CreateOrderPayload {
   items: {
     productId: string;
     sizeLabel: string;
+    teeType?: string;
     quantity: number;
   }[];
 }

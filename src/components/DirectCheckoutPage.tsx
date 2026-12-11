@@ -10,6 +10,7 @@ import {
   PhotoWork,
   formatPriceIdr,
   getOptionPriceIdr,
+  resolveTeeVariantSelection,
 } from '../data/portfolio';
 import { getCropImageStyle, getCropTransformStyle } from '../lib/imageCrop';
 import {
@@ -23,12 +24,13 @@ import wordmarkUrl from '../assets/logo/WORDMARK.svg';
 interface DirectCheckoutPageProps {
   work: PhotoWork;
   sizeLabel: string;
+  teeType?: string;
   quantity: number;
   whatsappNumber?: string;
   qrisSettings: QrisSettings;
   shippingZones: ShippingZoneOption[];
   resumableOrder?: PublicOrderStatusView | null;
-  onChangeSize: (nextSizeLabel: string) => void;
+  onChangeVariant: (nextSizeLabel: string, nextTeeType?: string) => void;
   onChangeQuantity: (nextQuantity: number) => void;
   onBack: () => void;
   onOpenOrderLookup: () => void;
@@ -42,12 +44,13 @@ interface DirectCheckoutPageProps {
 export function DirectCheckoutPage({
   work,
   sizeLabel,
+  teeType,
   quantity,
   whatsappNumber,
   qrisSettings,
   shippingZones,
   resumableOrder,
-  onChangeSize,
+  onChangeVariant,
   onChangeQuantity,
   onBack,
   onOpenOrderLookup,
@@ -67,10 +70,8 @@ export function DirectCheckoutPage({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onBack]);
 
-  const activeSize =
-    work.sizes.find(
-      (s) => s.label.trim().toLowerCase() === sizeLabel.trim().toLowerCase()
-    ) ?? work.sizes[0];
+  const { variants, activeVariant, availableSizes, activeSize } =
+    resolveTeeVariantSelection(work, teeType, sizeLabel);
   const unitPrice = activeSize ? getOptionPriceIdr(activeSize) : 0;
   const lineTotal = unitPrice * quantity;
 
@@ -164,33 +165,91 @@ export function DirectCheckoutPage({
               </p>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#A3A3A3]">
-                UKURAN KAOS
-              </span>
-              <div
-                role="group"
-                aria-label="Ukuran pre-order"
-                className="flex flex-wrap gap-2"
-              >
-                {work.sizes.map((sizeOpt, idx) => {
-                  const selected = activeSize?.label === sizeOpt.label;
-                  return (
-                    <button
-                      key={`${sizeOpt.label}-${idx}`}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => onChangeSize(sizeOpt.label)}
-                      className={`min-h-[44px] min-w-[44px] px-3 py-2 border font-mono text-[11px] uppercase tabular-nums transition-colors cursor-pointer ${
-                        selected
-                          ? 'border-[#F5F5F5] bg-[#F5F5F5] text-[#090909]'
-                          : 'border-[#3A3A3A] bg-[#090909] text-[#F5F5F5] hover:border-[#F5F5F5]'
-                      }`}
-                    >
-                      {sizeOpt.label}
-                    </button>
-                  );
-                })}
+            <div
+              data-testid="checkout-variant-section"
+              className="flex flex-col gap-3.5 border-t border-[#242424] pt-4"
+            >
+              {variants.length > 0 && activeVariant && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#A3A3A3]">
+                      TIPE KAOS
+                    </span>
+                    {activeVariant.maxSizeLabel && (
+                      <span className="font-mono text-[10px] uppercase tracking-[0.4px] text-[#5C85C7]">
+                        MAKS. UKURAN {activeVariant.maxSizeLabel}
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    role="group"
+                    aria-label="Tipe kaos pre-order"
+                    className="grid grid-cols-2 gap-2"
+                  >
+                    {variants.map((variant) => {
+                      const selected = activeVariant.id === variant.id;
+                      return (
+                        <button
+                          key={variant.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => {
+                            const nextSelection = resolveTeeVariantSelection(
+                              work,
+                              variant.id,
+                              activeSize?.label
+                            );
+                            onChangeVariant(
+                              nextSelection.activeSize?.label ??
+                                availableSizes[0]?.label ??
+                                'S',
+                              variant.label
+                            );
+                          }}
+                          className={`min-h-[44px] px-3 py-2 border font-mono text-[11px] uppercase tracking-[0.4px] transition-colors cursor-pointer ${
+                            selected
+                              ? 'border-[#F5F5F5] bg-[#F5F5F5] text-[#090909]'
+                              : 'border-[#3A3A3A] bg-[#090909] text-[#F5F5F5] hover:border-[#F5F5F5]'
+                          }`}
+                        >
+                          {variant.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-[#A3A3A3]">
+                  UKURAN KAOS
+                </span>
+                <div
+                  role="group"
+                  aria-label="Ukuran pre-order"
+                  className="flex flex-wrap gap-2"
+                >
+                  {availableSizes.map((sizeOpt, idx) => {
+                    const selected = activeSize?.label === sizeOpt.label;
+                    return (
+                      <button
+                        key={`${sizeOpt.label}-${idx}`}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          onChangeVariant(sizeOpt.label, activeVariant?.label)
+                        }
+                        className={`min-h-[44px] min-w-[44px] px-3 py-2 border font-mono text-[11px] uppercase tabular-nums transition-colors cursor-pointer ${
+                          selected
+                            ? 'border-[#F5F5F5] bg-[#F5F5F5] text-[#090909]'
+                            : 'border-[#3A3A3A] bg-[#090909] text-[#F5F5F5] hover:border-[#F5F5F5]'
+                        }`}
+                      >
+                        {sizeOpt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -299,6 +358,9 @@ export function DirectCheckoutPage({
                     {
                       work,
                       size: activeSize,
+                      ...(activeVariant
+                        ? { teeType: activeVariant.label }
+                        : {}),
                       orderType:
                         work.status === 'PRE_ORDER' ? 'PRE-ORDER' : 'PURCHASE',
                       quantity,

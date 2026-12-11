@@ -6,6 +6,7 @@ export const DIRECT_PREORDER_STORAGE_KEY = 'orteca_direct_preorder_v1';
 export interface SavedDirectPreOrder {
   productId: string;
   sizeLabel: string;
+  teeType?: string;
   quantity: number;
 }
 
@@ -253,13 +254,17 @@ export function readDirectPreOrder(): SavedDirectPreOrder | null {
       typeof parsed.productId === 'string' ? parsed.productId.trim() : '';
     const sizeLabel =
       typeof parsed.sizeLabel === 'string' ? parsed.sizeLabel.trim() : '';
+    const teeType =
+      typeof parsed.teeType === 'string' && parsed.teeType.trim()
+        ? parsed.teeType.trim()
+        : undefined;
     const qtyRaw = Number(parsed.quantity);
     const quantity = Number.isInteger(qtyRaw)
       ? Math.min(20, Math.max(1, qtyRaw))
       : 1;
 
     if (!productId || !sizeLabel) return null;
-    return { productId, sizeLabel, quantity };
+    return { productId, sizeLabel, ...(teeType ? { teeType } : {}), quantity };
   } catch {
     return null;
   }
@@ -272,11 +277,13 @@ export function writeDirectPreOrder(entry: SavedDirectPreOrder | null): void {
       window.localStorage.removeItem(DIRECT_PREORDER_STORAGE_KEY);
       return;
     }
+    const cleanTeeType = entry.teeType?.trim();
     window.localStorage.setItem(
       DIRECT_PREORDER_STORAGE_KEY,
       JSON.stringify({
         productId: entry.productId.trim(),
         sizeLabel: entry.sizeLabel.trim(),
+        ...(cleanTeeType ? { teeType: cleanTeeType } : {}),
         quantity: Math.min(20, Math.max(1, Math.round(entry.quantity || 1))),
       })
     );
