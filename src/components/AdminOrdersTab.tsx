@@ -32,6 +32,24 @@ const FILTER_OPTIONS: { id: 'ALL' | OrderStatus; label: string }[] = [
   { id: 'CANCELLED', label: 'DIBATALKAN' },
 ];
 
+const PREORDER_CLOSE_DATE = '22 December 2026';
+
+function buildCustomerWhatsappMessage(order: AdminOrderView): string {
+  return [
+    `Halo ${order.customerName}, terkait pesanan ${order.orderCode} di Orteca Company.`,
+    '',
+    'Terima kasih sudah memesan. Pesanan kamu sudah kami terima dan saat ini sedang kami proses.',
+    '',
+    'Informasi pengiriman:',
+    `Pesanan akan dikirim 2 minggu setelah masa preorder ditutup (masa preorder ditutup pada ${PREORDER_CLOSE_DATE}).`,
+    '',
+    'Kami akan menghubungi kamu kembali begitu pesanan sudah dikirim, lengkap dengan nomor resi. Jika ada pertanyaan, silakan balas pesan ini.',
+    '',
+    'Salam,',
+    'Orteca Company',
+  ].join('\n');
+}
+
 export function AdminOrdersTab({ onPendingCountChange }: AdminOrdersTabProps) {
   const [statusFilter, setStatusFilter] = useState<'ALL' | OrderStatus>('ALL');
   const [orders, setOrders] = useState<AdminOrderView[]>([]);
@@ -237,7 +255,7 @@ export function AdminOrdersTab({ onPendingCountChange }: AdminOrdersTabProps) {
                 <a
                   href={buildWhatsappUrl(
                     selectedOrder.customerWhatsapp,
-                    `Halo ${selectedOrder.customerName}, terkait pesanan ${selectedOrder.orderCode} di Orteca Company.`
+                    buildCustomerWhatsappMessage(selectedOrder)
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

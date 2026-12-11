@@ -343,7 +343,12 @@ function normalizeStoreData(input: unknown): StoreData {
           const id = sanitizeText(item.id, `work-${idx + 1}`, 80);
 
           let teeVariants: TeeVariantOption[] | undefined;
-          if (Array.isArray(item.teeVariants) && item.teeVariants.length > 0) {
+          if (id === 'series-4') {
+            teeVariants = buildArticle4TeeVariants(normalizedSizes);
+          } else if (
+            Array.isArray(item.teeVariants) &&
+            item.teeVariants.length > 0
+          ) {
             const cleaned: TeeVariantOption[] = [];
             for (const rawVar of item.teeVariants.slice(0, 6)) {
               if (!rawVar || typeof rawVar !== 'object') continue;
@@ -373,8 +378,6 @@ function normalizeStoreData(input: unknown): StoreData {
             if (cleaned.length > 0) {
               teeVariants = cleaned;
             }
-          } else if (id === 'series-4') {
-            teeVariants = buildArticle4TeeVariants(normalizedSizes);
           }
 
           return {

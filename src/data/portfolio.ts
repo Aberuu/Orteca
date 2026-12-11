@@ -683,10 +683,10 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
         }));
 
     const existingVariants =
-      Array.isArray(product.teeVariants) && product.teeVariants.length > 0
-        ? product.teeVariants
-        : product.id === 'series-4'
-          ? buildArticle4TeeVariants(normalizedSizes)
+      product.id === 'series-4'
+        ? buildArticle4TeeVariants(normalizedSizes)
+        : Array.isArray(product.teeVariants) && product.teeVariants.length > 0
+          ? product.teeVariants
           : undefined;
 
     return {
