@@ -647,13 +647,24 @@ const LEGACY_STATIC_EDITION_IMAGES = new Set([
   '/src/assets/images/series_2_lookbook_02.jpg',
   '/src/assets/images/series_3_graphic_dscf2490.jpg',
   '/src/assets/images/edition_onsale_img0450.jpg',
+  'https://twk9eokbllipom3x.public.blob.vercel-storage.com/uploads/img-1796558988346-e66cfd05.jpg',
+  'https://twk9eokbllipom3x.public.blob.vercel-storage.com/uploads/img-1796558900878-7f4c68f9.jpg',
+  'https://twk9eokbllipom3x.public.blob.vercel-storage.com/uploads/img-1796533590650-a1409520.jpg',
+  'https://twk9eokbllipom3x.public.blob.vercel-storage.com/uploads/img-1796561602581-72826c6d.jpg',
+  '/uploads/img-1796457644579-45b4123c.jpg',
+  '/uploads/img-1796460417354-494054a9.jpg',
+  '/uploads/img-1796457275052-51ea87e2.jpg',
+  '/uploads/img-1796457757365-1fb47fcb.jpg',
 ]);
 
 const LEGACY_STATIC_GALLERY_IMAGES = new Set([
   '/src/assets/images/series_4_unwritten_img0385.jpg',
+  'https://twk9eokbllipom3x.public.blob.vercel-storage.com/uploads/img-1796561539224-6dec7f64.jpg',
+  'https://twk9eokbllipom3x.public.blob.vercel-storage.com/uploads/img-1796468986189-09081dc5.jpg',
+  '/uploads/img-1796460308293-640e686d.jpg',
 ]);
 
-// Upgrade untouched placeholders on stored data without overwriting uploaded Blob URLs or crops.
+// Upgrade untouched prior edition/gallery URLs on stored data without overwriting new Admin uploads.
 export function migrateLegacyStoreData(input: StoreData): StoreData {
   const canonicalById = new Map(SERIES_WORKS.map((item) => [item.id, item]));
 
@@ -699,6 +710,18 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
         ? [...matchedCanonical.carouselImages]
         : undefined;
 
+    const shouldUpgradeSeries4Carousel =
+      product.id === 'series-4' &&
+      (usesLegacyEditionImg || usesLegacyGalleryImg) &&
+      Array.isArray(hydratedCarouselImages) &&
+      hydratedCarouselImages.length === 4 &&
+      !hydratedCarouselImages.includes('/src/assets/images/carousel/art4_02.jpg');
+
+    const nextCarouselImages =
+      shouldUpgradeSeries4Carousel && matchedCanonical?.carouselImages
+        ? [...matchedCanonical.carouselImages]
+        : hydratedCarouselImages;
+
     const normalizedSizes = isLegacyPrintSizeList(product.sizes)
       ? cloneGarmentSizes()
       : product.sizes.map((sz) => ({
@@ -713,14 +736,14 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
           ? product.teeVariants
           : undefined;
 
-    return {
+    const nextProduct: PhotoWork = {
       ...product,
       image: usesLegacyEditionImg ? canonical.image : product.image,
       ...(usesLegacyGalleryImg && canonical.galleryImage
         ? { galleryImage: canonical.galleryImage }
         : {}),
-      ...(hydratedCarouselImages !== undefined
-        ? { carouselImages: hydratedCarouselImages }
+      ...(nextCarouselImages !== undefined
+        ? { carouselImages: nextCarouselImages }
         : {}),
       ...(existingVariants ? { teeVariants: existingVariants } : {}),
       seriesLabel: usesLegacyLabel
@@ -744,6 +767,15 @@ export function migrateLegacyStoreData(input: StoreData): StoreData {
         : product.curatorialNote,
       sizes: normalizedSizes,
     };
+
+    if (usesLegacyEditionImg) {
+      delete nextProduct.editionCrop;
+    }
+    if (usesLegacyGalleryImg) {
+      delete nextProduct.galleryCrop;
+    }
+
+    return nextProduct;
   });
 
   const promoPopup: PromoPopupConfig = {
